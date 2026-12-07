@@ -29,6 +29,8 @@ This repository holds:
   software.
 - [sceptre-analysis-format/](sceptre-analysis-format/): a draft of the format
   for sceptre's analyses of such a file.
+- [pysceptre-mirror/](pysceptre-mirror/): the list of sceptre functions
+  pysceptre ports, and a checker for pysceptre's function signatures.
 - [site/](site/): the SCEPTRE site at
   <https://katsevich-lab.github.io/sceptre-hub/>, built from the roadmap and
   the two format folders.

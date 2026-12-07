@@ -1,0 +1,134 @@
+pysceptre signature check
+mirror: sceptre 0.99.1 API snapshot (api-snapshot-0.99.1.R); group-2 changes from the R update are planned, not final
+group 1: analyses, QC, pairs, accessors and plots (portable now, against sceptre 0.99.1)
+module: pysceptre (v0.6.0, commit 7adaa9f5)
+
+summary: 27 functions checked: 0 present and matching, 23 missing, 4 with argument mismatches, 1 with default mismatches; 0 not checked (never/deferred)
+
+MISSING (23)
+  construct_cis_pairs
+  construct_positive_control_pairs
+  construct_trans_pairs
+  get_cell_covariates
+  get_grna_assignments
+  get_grna_matrix
+  get_response_matrix
+  get_result
+  import_data
+  import_data_from_cellranger
+  import_data_from_parse
+  SceptreObject.plot (R plot)
+  plot_assign_grnas
+  plot_covariates
+  plot_grna_count_distributions
+  plot_response_grna_target_pair
+  plot_run_calibration_check
+  plot_run_discovery_analysis
+  plot_run_power_check
+  plot_run_qc
+  SceptreObject.__repr__ (R print)
+  run_qc
+  set_analysis_parameters
+
+ARGUMENT MISMATCH (4)
+  assign_grnas
+      argument: missing argument sceptre_object
+      argument: missing argument print_progress
+      argument: missing argument log_dir
+      argument: missing argument n_jobs (replaces R BPPARAM, parallel, n_processors)
+      argument: extra required argument grna_matrix (not in sceptre)
+      argument: extra required argument grna_ids (not in sceptre)
+      info    : extra argument moi=None
+      info    : extra argument covariate_matrix=None
+  run_calibration_check
+      argument: missing argument sceptre_object
+      argument: missing argument print_progress
+      argument: missing argument log_dir
+      argument: missing argument output_amount
+      argument: extra required argument response_matrix (not in sceptre)
+      argument: extra required argument gene_ids (not in sceptre)
+      argument: extra required argument covariate_matrix (not in sceptre)
+      argument: extra required argument ntc_grna_cells (not in sceptre)
+      info    : extra argument n_nonzero_trt_thresh=7
+      info    : extra argument n_nonzero_cntrl_thresh=7
+      info    : extra argument pass_qc_rate=1.0
+      info    : extra argument negative_control_pairs=None
+      info    : extra argument side='both'
+      info    : extra argument moi='high'
+      info    : extra argument control_group=None
+      info    : extra argument resampling_approximation='skew_normal'
+      info    : extra argument multiple_testing_alpha=0.1
+      info    : extra argument seed=None
+      info    : extra argument target_chunk_size=200
+      info    : extra argument chunk_memory_gb=1.0
+      info    : extra argument resampling_mechanism=None
+      info    : extra argument ntc_grna_weights=None
+      info    : extra argument glm_solver='outer'
+  run_discovery_analysis
+      argument: missing argument sceptre_object
+      argument: missing argument output_amount
+      argument: missing argument print_progress
+      argument: missing argument log_dir
+      argument: extra required argument response_matrix (not in sceptre)
+      argument: extra required argument gene_ids (not in sceptre)
+      argument: extra required argument covariate_matrix (not in sceptre)
+      argument: extra required argument grna_target_cells (not in sceptre)
+      argument: extra required argument pairs (not in sceptre)
+      info    : extra argument side='both'
+      info    : extra argument moi='high'
+      info    : extra argument control_group=None
+      info    : extra argument ntc_grna_cells=None
+      info    : extra argument grna_integration_strategy='union'
+      info    : extra argument grna_target_data_frame=None
+      info    : extra argument drop_duplicate_design_rows=False
+      info    : extra argument resampling_approximation='skew_normal'
+      info    : extra argument multiple_testing_alpha=0.1
+      info    : extra argument seed=None
+      info    : extra argument target_chunk_size=200
+      info    : extra argument chunk_memory_gb=1.0
+      info    : extra argument resampling_mechanism=None
+      info    : extra argument grna_target_weights=None
+      info    : extra argument glm_solver='outer'
+  run_power_check
+      argument: missing argument sceptre_object
+      argument: missing argument output_amount
+      argument: missing argument print_progress
+      argument: missing argument log_dir
+      argument: extra required argument response_matrix (not in sceptre)
+      argument: extra required argument gene_ids (not in sceptre)
+      argument: extra required argument covariate_matrix (not in sceptre)
+      argument: extra required argument grna_target_cells (not in sceptre)
+      info    : extra argument positive_control_pairs=None
+      info    : extra argument n_nonzero_trt_thresh=7
+      info    : extra argument n_nonzero_cntrl_thresh=7
+      info    : extra argument side='both'
+      info    : extra argument moi='high'
+      info    : extra argument control_group=None
+      info    : extra argument ntc_grna_cells=None
+      info    : extra argument resampling_approximation='skew_normal'
+      info    : extra argument multiple_testing_alpha=0.1
+      info    : extra argument seed=None
+      info    : extra argument target_chunk_size=200
+      info    : extra argument chunk_memory_gb=1.0
+      info    : extra argument resampling_mechanism=None
+      info    : extra argument grna_target_weights=None
+      info    : extra argument glm_solver='outer'
+
+DEFAULT MISMATCH (1)
+  run_calibration_check
+      default : n_calibration_pairs: expected None, found no default
+      default : calibration_group_size: expected None, found no default
+
+PRESENT (0)
+
+NOT CHECKED (0)
+
+INFO: extra Python functions, not in the mirror (8)
+  assign_grnas_fishash
+  assign_grnas_maximum
+  assign_grnas_mixture
+  assign_grnas_thresholding
+  compute_power
+  dose_weights
+  run_specificity_check
+  run_trans_analysis
