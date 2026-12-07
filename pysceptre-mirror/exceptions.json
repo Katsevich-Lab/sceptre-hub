@@ -1,0 +1,166 @@
+{
+  "about": "Hand-written input to build_mirror.R. Everything here is a decision or a judgment call on top of the sceptre 0.99.1 API snapshot. Entries with \"open\": true are judgment calls for the pysceptre maintainer to confirm.",
+
+  "source": {
+    "package": "sceptre",
+    "version": "0.99.1",
+    "snapshot": "api-snapshot-0.99.1.R",
+    "snapshot_origin": "git show origin/test/b1-frozen-behavior:tools/consistency/tests/_snaps/api/api.R in the sceptre repository"
+  },
+
+  "groups": {
+    "1": "analyses, QC, pairs, accessors and plots (portable now, against sceptre 0.99.1)",
+    "2": "import, data file and saving analyses (after the R update)"
+  },
+
+  "default_group": 1,
+
+  "functions": {
+    "read_ondisc_backed_sceptre_object": {
+      "group": 2, "status": "never",
+      "reason": "ondisc is not ported; pysceptre reads the data file instead."
+    },
+    "write_ondisc_backed_sceptre_object": {
+      "group": 2, "status": "never",
+      "reason": "ondisc is not ported; pysceptre writes the data file instead."
+    },
+    "write_outputs_to_directory": {
+      "group": 2, "status": "deferred",
+      "reason": "Expected to be replaced by analysis folders (tentative); not ported as is."
+    },
+    "print": {
+      "group": 1, "status": "counterpart", "python_name": "SceptreObject.__repr__",
+      "check_arguments": false,
+      "reason": "S4 print method; Python counterpart is __repr__ on the sceptre object class.",
+      "open": true,
+      "note": "The class name SceptreObject is a judgment call."
+    },
+    "plot": {
+      "group": 1, "status": "counterpart", "python_name": "SceptreObject.plot",
+      "check_arguments": false,
+      "reason": "S4 plot method; Python counterpart is a plot method on the sceptre object class.",
+      "open": true,
+      "note": "The class name SceptreObject is a judgment call."
+    }
+  },
+
+  "arguments": {
+    "use_ondisc": {
+      "status": "never",
+      "reason": "ondisc is not ported."
+    },
+    "parallel": {
+      "status": "counterpart", "python_name": "n_jobs",
+      "reason": "R's parallel/n_processors (and the planned BPPARAM) become one n_jobs argument."
+    },
+    "n_processors": {
+      "status": "counterpart", "python_name": "n_jobs",
+      "reason": "R's parallel/n_processors (and the planned BPPARAM) become one n_jobs argument."
+    },
+    "BPPARAM": {
+      "status": "counterpart", "python_name": "n_jobs",
+      "reason": "R's parallel/n_processors (and the planned BPPARAM) become one n_jobs argument."
+    },
+    "...": {
+      "status": "counterpart", "python_name": "**kwargs",
+      "reason": "R's ... becomes a Python **kwargs parameter (any name)."
+    },
+    "import_data.directory_to_write": {
+      "group": 2,
+      "reason": "Directory for the data file written by an importer; belongs with the data file."
+    },
+    "import_data_from_cellranger.directory_to_write": {
+      "group": 2,
+      "reason": "Directory for the data file written by an importer; belongs with the data file."
+    }
+  },
+
+  "counterpart_parameters": {
+    "n_jobs": {
+      "default": {"rule": "equals", "value": 1, "type": "integer"},
+      "reason": "One n_jobs argument replaces parallel, n_processors and BPPARAM: parallel = FALSE (the R default) is n_jobs = 1; parallel = TRUE with n_processors = \"auto\" is n_jobs = -1; n_processors = k is n_jobs = k.",
+      "open": true,
+      "note": "Default 1 (serial, as R's parallel = FALSE) and -1 for all cores follow the joblib convention; the maintainer may prefer None."
+    },
+    "**kwargs": {
+      "default": {"rule": "var_keyword"},
+      "reason": "Method-specific settings passed through R's ...."
+    }
+  },
+
+  "default_overrides": {
+    "NA_character_": {
+      "default": {"rule": "equals", "value": null},
+      "reason": "R's NA_character_ for response_names means no human-readable response names were supplied; Python uses None for that.",
+      "open": true
+    }
+  },
+
+  "translation_notes": [
+    {
+      "item": "formula_object",
+      "note": "R takes a formula object; the Python counterpart is a formula string (for example formulaic syntax). The default \"default\" is unchanged. Only the default is checked.",
+      "open": true
+    },
+    {
+      "item": "import_data_from_sce",
+      "note": "Kept under its R name with R argument names: sce takes a MuData and grna_altexp names the gRNA modality. The maintainer may prefer import_data_from_mudata(mdata, ..., grna_modality = \"grna\").",
+      "open": true
+    }
+  ],
+
+  "planned": {
+    "status": "planned, not final",
+    "source": "sceptre commit ad139c946 compared with 0.99.1 commit 20c33349c",
+    "group": 2,
+    "functions": {
+      "assign_grnas": {"formals": [
+        ["sceptre_object", ""], ["method", "\"default\""], ["print_progress", "TRUE"],
+        ["log_dir", "tempdir()"], ["BPPARAM", "BiocParallel::SerialParam()"], ["...", ""],
+        ["parallel", "NULL"], ["n_processors", "NULL"]]},
+      "run_calibration_check": {"formals": [
+        ["sceptre_object", ""], ["n_calibration_pairs", "NULL"], ["calibration_group_size", "NULL"],
+        ["print_progress", "TRUE"], ["log_dir", "tempdir()"], ["output_amount", "1"],
+        ["BPPARAM", "BiocParallel::SerialParam()"], ["parallel", "NULL"], ["n_processors", "NULL"]]},
+      "run_power_check": {"formals": [
+        ["sceptre_object", ""], ["output_amount", "1"], ["print_progress", "TRUE"],
+        ["log_dir", "tempdir()"], ["BPPARAM", "BiocParallel::SerialParam()"],
+        ["parallel", "NULL"], ["n_processors", "NULL"]]},
+      "run_discovery_analysis": {"formals": [
+        ["sceptre_object", ""], ["output_amount", "1"], ["print_progress", "TRUE"],
+        ["log_dir", "tempdir()"], ["BPPARAM", "BiocParallel::SerialParam()"],
+        ["parallel", "NULL"], ["n_processors", "NULL"]]},
+      "import_data": {"formals": [
+        ["response_matrix", ""], ["grna_matrix", ""], ["grna_target_data_frame", ""], ["moi", ""],
+        ["extra_covariates", "data.frame()"], ["response_names", "NA_character_"],
+        ["backed", "FALSE"], ["directory_to_write", "NULL"], ["use_ondisc", "NULL"]]},
+      "import_data_from_cellranger": {"formals": [
+        ["directories", ""], ["moi", ""], ["grna_target_data_frame", ""],
+        ["extra_covariates", "data.frame()"], ["backed", "FALSE"], ["directory_to_write", "NULL"],
+        ["use_ondisc", "NULL"]]},
+      "set_analysis_parameters": {"formals": [
+        ["sceptre_object", ""],
+        ["discovery_pairs", "data.frame(grna_target = character(0), response_id = character(0))"],
+        ["positive_control_pairs", "data.frame(grna_target = character(0), response_id = character(0))"],
+        ["side", "\"both\""], ["grna_integration_strategy", "\"union\""], ["formula_object", "\"default\""],
+        ["resampling_approximation", "\"skew_normal\""], ["control_group", "\"default\""],
+        ["resampling_mechanism", "\"default\""], ["multiple_testing_method", "\"BH\""],
+        ["multiple_testing_alpha", "0.1"], ["seed", "NULL"]]},
+      "import_data_from_sce": {"new": true, "status": "port", "formals": [
+        ["sce", ""], ["moi", ""], ["grna_target_data_frame", "NULL"], ["grna_altexp", "\"grna\""],
+        ["extra_covariates", "character()"], ["response_names", "NA_character_"],
+        ["backed", "FALSE"], ["directory_to_write", "NULL"]],
+        "reason": "Import from a SingleCellExperiment; the Python counterpart takes a MuData."},
+      "read_sceptre_object": {"new": true, "status": "port", "formals": [
+        ["directory", ""], ["backed", "FALSE"], ["screen_file", "NULL"]]},
+      "write_sceptre_object": {"new": true, "status": "port", "formals": [
+        ["sceptre_object", ""], ["directory", ""]]}
+    },
+    "other": [
+      {"item": "sceptre_object (S4 class)", "status": "never",
+       "reason": "The S4 class has no port; pysceptre has its own Python class."},
+      {"item": "updateObject (S4 method)", "status": "never",
+       "reason": "Upgrades saved R objects between versions; no Python counterpart."}
+    ]
+  }
+}
