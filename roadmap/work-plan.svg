@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1202 507.8" width="1202" height="507.8" font-family="-apple-system,Helvetica,Arial,sans-serif" role="img" aria-label="The work plan: steps, their dependencies and a rough timeline">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666666"/></marker></defs>
+<rect width="1202" height="507.8" fill="#ffffff"/>
+<path d="M250 292C290 292 290 214 330 214" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M250 292C290 292 290 214 330 214" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M250 209C290 209 290 204 330 204" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M250 209C290 209 290 204 330 204" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M250 302C290 302 290 380 330 380" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M250 302C290 302 290 380 330 380" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M250 385C290 385 290 390 330 390" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M250 385C290 385 290 390 330 390" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M560 209C600 209 600 209 640 209" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M560 209C600 209 600 209 640 209" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M560 199C600 199 600 121 640 121" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M560 199C600 199 600 121 640 121" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M560 219C600 219 600 297 640 297" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M560 219C600 219 600 297 640 297" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M560 229C600 229 600 380 640 380" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M560 229C600 229 600 380 640 380" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M560 385C600 385 600 390 640 390" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M560 385C600 385 600 390 640 390" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M870 209C910 209 910 209 950 209" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M870 209C910 209 910 209 950 209" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M870 380C910 380 910 302 950 302" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M870 380C910 380 910 302 950 302" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M870 297C910 297 910 292 950 292" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M870 297C910 297 910 292 950 292" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M560 189C600 189 600 46 640 46L870 46C910 46 910 46 950 46" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M560 189C600 189 600 46 640 46L870 46C910 46 910 46 950 46" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M870 390C910 390 910 385 950 385" fill="none" stroke="#ffffff" stroke-width="6"/>
+<path d="M870 390C910 390 910 385 950 385" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M755 178L755 152" fill="none" stroke="#666666" stroke-width="2" marker-end="url(#arrow)"/>
+<g class="step" tabindex="0" data-title="Generate reference results from 0.99.1" data-what="Land the frozen-behaviour suite: 32 cases recorded from 0.99.1, and the snapshot of the exported functions with their arguments and defaults. Add runs with counts in .odm files, the intermediate tables Python needs to match, a pipeline run, and a dataset above 1,000 cells." data-done="Recording twice gives identical results, and the suite runs in CI on every R pull request."><title>Generate reference results from 0.99.1. Land the frozen-behaviour suite: 32 cases recorded from 0.99.1, and the snapshot of the exported functions with their arguments and defaults. Add runs with counts in .odm files, the intermediate tables Python needs to match, a pipeline run, and a dataset above 1,000 cells. Done when: Recording twice gives identical results, and the suite runs in CI on every R pull request.</title>
+<rect x="20" y="265.8" width="230" height="62" rx="5" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.6"/>
+<text x="135.0" y="294" text-anchor="middle" font-size="14" fill="#222">Generate reference results</text>
+<text x="135.0" y="309" text-anchor="middle" font-size="14" fill="#222">from 0.99.1</text>
+<text x="246" y="323.8" text-anchor="end" font-size="11" font-weight="700" fill="#5F5E5A"></text>
+</g>
+<g class="step" tabindex="0" data-title="Agree on data format; outline analysis format" data-what="Settle the hub data file format (Dec 8). Agree a starting version of the analysis format, which may change as R and Python are written." data-done="Both validators pass on the reference files, and reading one back gives the same counts, covariates and guide table as a 0.99.1 import."><title>Agree on data format; outline analysis format. Settle the hub data file format (Dec 8). Agree a starting version of the analysis format, which may change as R and Python are written. Done when: Both validators pass on the reference files, and reading one back gives the same counts, covariates and guide table as a 0.99.1 import.</title>
+<rect x="20" y="177.8" width="230" height="62" rx="5" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.6"/>
+<text x="135.0" y="206" text-anchor="middle" font-size="14" fill="#222">Agree on data format;</text>
+<text x="135.0" y="221" text-anchor="middle" font-size="14" fill="#222">outline analysis format</text>
+<text x="246" y="235.8" text-anchor="end" font-size="11" font-weight="700" fill="#5F5E5A"></text>
+</g>
+<g class="step" tabindex="0" data-title="Identify what pysceptre mirrors" data-what="The list of R&#x27;s exported functions that pysceptre ports, with their arguments and defaults, plus a short list of exceptions with reasons: the ondisc compatibility pieces, R-only conventions with a Python counterpart (BPPARAM and n_jobs, SingleCellExperiment and MuData, S4 print and plot methods). Parse import is ported. write_outputs_to_directory is expected to give way to analysis folders. Functions only pysceptre has are its maintainer&#x27;s call. The pipeline&#x27;s internals are not exported, so they are out." data-done="The list exists for both port groups: final for the first, planned signatures for the second, which become final when the R update fixes them and the list is rebuilt from its snapshot. A signature check compares pysceptre with it."><title>Identify what pysceptre mirrors. The list of R&#x27;s exported functions that pysceptre ports, with their arguments and defaults, plus a short list of exceptions with reasons: the ondisc compatibility pieces, R-only conventions with a Python counterpart (BPPARAM and n_jobs, SingleCellExperiment and MuData, S4 print and plot methods). Parse import is ported. write_outputs_to_directory is expected to give way to analysis folders. Functions only pysceptre has are its maintainer&#x27;s call. The pipeline&#x27;s internals are not exported, so they are out. Done when: The list exists for both port groups: final for the first, planned signatures for the second, which become final when the R update fixes them and the list is rebuilt from its snapshot. A signature check compares pysceptre with it.</title>
+<rect x="20" y="353.8" width="230" height="62" rx="5" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.6"/>
+<text x="135.0" y="382" text-anchor="middle" font-size="14" fill="#222">Identify what pysceptre</text>
+<text x="135.0" y="397" text-anchor="middle" font-size="14" fill="#222">mirrors</text>
+<text x="246" y="411.8" text-anchor="end" font-size="11" font-weight="700" fill="#5F5E5A"></text>
+</g>
+<g class="step" tabindex="0" data-title="Update sceptre to the formats and Bioc feedback" data-what="SingleCellExperiment inside the object; seed and BiocParallel; input checks and the result-changing fixes chosen; reading the data file; importers writing it; counts on disk in it, the CRT included; writing and reading analysis folders; ondisc deprecated, with converters for old data; the vignette and DESCRIPTION. Speed is not the goal here." data-done="With seed = 4, reference results unchanged, or each change recorded and accepted; every change to the exported functions visible in the snapshot and approved; speed and memory measured against 0.99.1."><title>Update sceptre to the formats and Bioc feedback. SingleCellExperiment inside the object; seed and BiocParallel; input checks and the result-changing fixes chosen; reading the data file; importers writing it; counts on disk in it, the CRT included; writing and reading analysis folders; ondisc deprecated, with converters for old data; the vignette and DESCRIPTION. Speed is not the goal here. Done when: With seed = 4, reference results unchanged, or each change recorded and accepted; every change to the exported functions visible in the snapshot and approved; speed and memory measured against 0.99.1.</title>
+<rect x="330" y="177.8" width="230" height="62" rx="5" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.6"/>
+<text x="445.0" y="206" text-anchor="middle" font-size="14" fill="#222">Update sceptre to the</text>
+<text x="445.0" y="221" text-anchor="middle" font-size="14" fill="#222">formats and Bioc feedback</text>
+<text x="556" y="235.8" text-anchor="end" font-size="11" font-weight="700" fill="#185FA5">R</text>
+</g>
+<g class="step" tabindex="0" data-title="Port analyses, QC, pairs, accessors and plots" data-what="The parts of sceptre the R update leaves alone, with the same names, arguments, defaults and results: the analysis object; set_analysis_parameters, assign_grnas, run_qc and the three analyses; the pair constructors cis, trans and positive-control; the five accessors; the plots and print. Import from matrices in memory, so there is something to analyse. parallel and n_processors become n_jobs. Needs neither format." data-done="The signature check passes for these functions, and results equal the 0.99.1 reference results within the agreed tolerance."><title>Port analyses, QC, pairs, accessors and plots. The parts of sceptre the R update leaves alone, with the same names, arguments, defaults and results: the analysis object; set_analysis_parameters, assign_grnas, run_qc and the three analyses; the pair constructors cis, trans and positive-control; the five accessors; the plots and print. Import from matrices in memory, so there is something to analyse. parallel and n_processors become n_jobs. Needs neither format. Done when: The signature check passes for these functions, and results equal the 0.99.1 reference results within the agreed tolerance.</title>
+<rect x="330" y="353.8" width="230" height="62" rx="5" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1.6"/>
+<text x="445.0" y="382" text-anchor="middle" font-size="14" fill="#222">Port analyses, QC, pairs,</text>
+<text x="445.0" y="397" text-anchor="middle" font-size="14" fill="#222">accessors and plots</text>
+<text x="556" y="411.8" text-anchor="end" font-size="11" font-weight="700" fill="#3B6D11">Py</text>
+</g>
+<g class="step" tabindex="0" data-title="Accelerate sceptre" data-what="Faster model fitting and resampling in R." data-done="Results unchanged within the agreed tolerance on every reference setting, and faster than 0.99.1 on one machine."><title>Accelerate sceptre. Faster model fitting and resampling in R. Done when: Results unchanged within the agreed tolerance on every reference setting, and faster than 0.99.1 on one machine.</title>
+<rect x="950" y="15.0" width="230" height="62" rx="5" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.6"/>
+<text x="1065.0" y="50" text-anchor="middle" font-size="14" fill="#222">Accelerate sceptre</text>
+<text x="1176" y="73.0" text-anchor="end" font-size="11" font-weight="700" fill="#185FA5">R</text>
+</g>
+<g class="step" tabindex="0" data-title="Update pipeline to the formats and new sceptre" data-what="The pipeline reads the data file, calls sceptre&#x27;s exported functions instead of its internals, and writes analysis folders, result tables and plots." data-done="The same data file and settings give the same result tables as the R package, and the analysis folder passes the validator."><title>Update pipeline to the formats and new sceptre. The pipeline reads the data file, calls sceptre&#x27;s exported functions instead of its internals, and writes analysis folders, result tables and plots. Done when: The same data file and settings give the same result tables as the R package, and the analysis folder passes the validator.</title>
+<rect x="640" y="177.8" width="230" height="62" rx="5" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.6"/>
+<text x="755.0" y="206" text-anchor="middle" font-size="14" fill="#222">Update pipeline to the</text>
+<text x="755.0" y="221" text-anchor="middle" font-size="14" fill="#222">formats and new sceptre</text>
+<text x="866" y="235.8" text-anchor="end" font-size="11" font-weight="700" fill="#534AB7">Nf</text>
+</g>
+<g class="step" tabindex="0" data-title="Update sceptre documentation in book" data-what="The book updated to the new sceptre: the data file, SingleCellExperiment import, the seed, BPPARAM, on-disk analysis, and moving from ondisc." data-done="The book builds and every chunk runs."><title>Update sceptre documentation in book. The book updated to the new sceptre: the data file, SingleCellExperiment import, the seed, BPPARAM, on-disk analysis, and moving from ondisc. Done when: The book builds and every chunk runs.</title>
+<rect x="640" y="265.8" width="230" height="62" rx="5" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.6"/>
+<text x="755.0" y="294" text-anchor="middle" font-size="14" fill="#222">Update sceptre</text>
+<text x="755.0" y="309" text-anchor="middle" font-size="14" fill="#222">documentation in book</text>
+<text x="866" y="323.8" text-anchor="end" font-size="11" font-weight="700" fill="#185FA5">R</text>
+</g>
+<g class="step" tabindex="0" data-title="Port import, data file and saving analyses" data-what="The parts that depend on the formats or the R update: reading the data file and keeping counts on disk in it; importers writing it (10x, Parse, and MuData where R takes a SingleCellExperiment); saving and reading analysis folders (read_sceptre_object, write_sceptre_object, write_outputs_to_directory); the seed; and any result-changing fixes from the R update. ondisc is never ported." data-done="The signature check passes in full against the updated sceptre, and the same data file and settings give the same result tables as R within the agreed tolerance."><title>Port import, data file and saving analyses. The parts that depend on the formats or the R update: reading the data file and keeping counts on disk in it; importers writing it (10x, Parse, and MuData where R takes a SingleCellExperiment); saving and reading analysis folders (read_sceptre_object, write_sceptre_object, write_outputs_to_directory); the seed; and any result-changing fixes from the R update. ondisc is never ported. Done when: The signature check passes in full against the updated sceptre, and the same data file and settings give the same result tables as R within the agreed tolerance.</title>
+<rect x="640" y="353.8" width="230" height="62" rx="5" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1.6"/>
+<text x="755.0" y="382" text-anchor="middle" font-size="14" fill="#222">Port import, data file and</text>
+<text x="755.0" y="397" text-anchor="middle" font-size="14" fill="#222">saving analyses</text>
+<text x="866" y="411.8" text-anchor="end" font-size="11" font-weight="700" fill="#3B6D11">Py</text>
+</g>
+<g class="step" tabindex="0" data-title="GPU for pysceptre" data-what="The association test runs on one NVIDIA GPU, for data loaded in memory, as an optional install." data-done="GPU results match CPU results from the same seed within tolerance."><title>GPU for pysceptre. The association test runs on one NVIDIA GPU, for data loaded in memory, as an optional install. Done when: GPU results match CPU results from the same seed within tolerance.</title>
+<rect x="950" y="353.8" width="230" height="62" rx="5" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1.6"/>
+<text x="1065.0" y="389" text-anchor="middle" font-size="14" fill="#222">GPU for pysceptre</text>
+<text x="1176" y="411.8" text-anchor="end" font-size="11" font-weight="700" fill="#3B6D11">Py</text>
+</g>
+<g class="step" tabindex="0" data-title="Add pipeline documentation to book" data-what="The book&#x27;s pipeline chapters updated to the data file and the new pipeline." data-done="The book builds and the examples run."><title>Add pipeline documentation to book. The book&#x27;s pipeline chapters updated to the data file and the new pipeline. Done when: The book builds and the examples run.</title>
+<rect x="950" y="177.8" width="230" height="62" rx="5" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.6"/>
+<text x="1065.0" y="206" text-anchor="middle" font-size="14" fill="#222">Add pipeline documentation</text>
+<text x="1065.0" y="221" text-anchor="middle" font-size="14" fill="#222">to book</text>
+<text x="1176" y="235.8" text-anchor="end" font-size="11" font-weight="700" fill="#534AB7">Nf</text>
+</g>
+<g class="step" tabindex="0" data-title="Bioconductor submission" data-what="Submit sceptre to Bioconductor once the reviewer&#x27;s points are met, ondisc is deprecated and the updated pipeline runs on it, so the released package supports the pipeline. Bioconductor reviews only the documentation shipped with the package, so the book is not part of it." data-done="BiocCheck and R CMD check pass against Bioconductor devel on four platforms."><title>Bioconductor submission. Submit sceptre to Bioconductor once the reviewer&#x27;s points are met, ondisc is deprecated and the updated pipeline runs on it, so the released package supports the pipeline. Bioconductor reviews only the documentation shipped with the package, so the book is not part of it. Done when: BiocCheck and R CMD check pass against Bioconductor devel on four platforms.</title>
+<rect x="640" y="89.8" width="230" height="62" rx="5" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.6"/>
+<text x="755.0" y="125" text-anchor="middle" font-size="14" fill="#222">Bioconductor submission</text>
+<text x="866" y="147.8" text-anchor="end" font-size="11" font-weight="700" fill="#185FA5">R</text>
+</g>
+<g class="step" tabindex="0" data-title="Add pysceptre documentation to book" data-what="pysceptre beside sceptre in the book: the same steps in Python." data-done="The book builds and every chunk runs."><title>Add pysceptre documentation to book. pysceptre beside sceptre in the book: the same steps in Python. Done when: The book builds and every chunk runs.</title>
+<rect x="950" y="265.8" width="230" height="62" rx="5" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1.6"/>
+<text x="1065.0" y="294" text-anchor="middle" font-size="14" fill="#222">Add pysceptre documentation</text>
+<text x="1065.0" y="309" text-anchor="middle" font-size="14" fill="#222">to book</text>
+<text x="1176" y="323.8" text-anchor="end" font-size="11" font-weight="700" fill="#3B6D11">Py</text>
+</g>
+<rect x="6" y="441.8" width="281" height="26" rx="4" fill="#eef0f3"/>
+<text x="146" y="459.3" text-anchor="middle" font-size="13" font-weight="600" fill="#555">Dec 7–8</text>
+<rect x="293" y="441.8" width="304" height="26" rx="4" fill="#e2e6eb"/>
+<text x="445" y="459.3" text-anchor="middle" font-size="13" font-weight="600" fill="#555">Dec 8–31</text>
+<rect x="603" y="441.8" width="304" height="26" rx="4" fill="#eef0f3"/>
+<text x="755" y="459.3" text-anchor="middle" font-size="13" font-weight="600" fill="#555">January</text>
+<rect x="913" y="441.8" width="283" height="26" rx="4" fill="#e2e6eb"/>
+<text x="1054" y="459.3" text-anchor="middle" font-size="13" font-weight="600" fill="#555">February</text>
+<rect x="20" y="478.8" width="13" height="13" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.5"/>
+<text x="39" y="489.8" font-size="13" fill="#444">Shared</text>
+<rect x="113" y="478.8" width="13" height="13" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.5"/>
+<text x="132" y="489.8" font-size="13" fill="#444">R package</text>
+<rect x="230" y="478.8" width="13" height="13" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1.5"/>
+<text x="249" y="489.8" font-size="13" fill="#444">Python package</text>
+<rect x="387" y="478.8" width="13" height="13" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.5"/>
+<text x="406" y="489.8" font-size="13" fill="#444">Pipeline</text>
+</svg>

@@ -4,7 +4,6 @@ project:
   render:
     - index.md
     - roadmap.qmd
-    - core.md
     - file-formats/index.md
     - file-formats/perturb-seq-data-format/overview.qmd
     - file-formats/perturb-seq-data-format/SPEC.md
@@ -33,8 +32,6 @@ website:
         contents:
           - text: Roadmap
             href: roadmap.qmd
-          - text: Core analysis
-            href: core.md
           - section: File formats
             href: file-formats/index.md
             contents:
