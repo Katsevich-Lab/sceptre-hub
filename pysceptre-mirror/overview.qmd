@@ -66,7 +66,7 @@ These choices are for the pysceptre maintainer to confirm.
 | S4 `print` and `plot` methods | `__repr__` and `plot` on the sceptre object class |
 
 Functions that only pysceptre has are the Python maintainer's call, and the
-check does not cover them. In pysceptre v0.6.0 they are:
+check does not cover them. In <span class="mirror-checked">the checked pysceptre</span> they are:
 <span id="mirror-extras"></span>.
 
 ## Where this comes from
@@ -83,6 +83,10 @@ which compares an installed pysceptre with the list:
 ```bash
 python3 pysceptre-mirror/check_signatures.py --group 1
 ```
+
+To see this page for the pysceptre you are working on, run
+[`preview.py`](https://github.com/Katsevich-Lab/sceptre-hub/blob/main/pysceptre-mirror/preview.py)
+with the Python that has it installed.
 
 ```{=html}
 <p class="mirror-source" id="mirror-source"></p>

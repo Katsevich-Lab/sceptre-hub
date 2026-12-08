@@ -32,6 +32,7 @@ information only.
 | `report-v0.6.0.txt` | The group-1 report for pysceptre v0.6.0. |
 | `overview.qmd`, `mirror.js`, `mirror.css` | The site's page for browsing the list. |
 | `build_page_data.py` | Writes `mirror-data.js`, the page's data, from `mirror.json` and the report. `site/build.sh` runs it; the file is not committed. |
+| `preview.py` | Shows the page for your own pysceptre: checks it, renders the page and opens it. |
 
 In `mirror.json`, each function has `r_arguments` (every R argument with its R
 default, status and group) and `python_parameters` (the Python signature the
@@ -136,6 +137,22 @@ PYTHONPATH=/path/to/pysceptre/src python check_signatures.py --group all --label
 Options: `--group 1|2|all` (default 1), `--module` (default `pysceptre`),
 `--mirror` (default `mirror.json` next to the script), `--label` (text for the
 report header).
+
+## Seeing the page for your pysceptre
+
+`preview.py` shows the site's page for the pysceptre you are working on: it
+runs the checker, renders the page with Quarto and opens it, in a few seconds.
+Run it with the Python that has your pysceptre installed, for example an
+editable install in a virtual environment:
+
+```sh
+/path/to/pysceptre/.venv/bin/python preview.py
+```
+
+After a change, run it again and reload the page. The page says which branch
+and commit it checked and whether there were uncommitted changes. It is written
+to `_preview/` here, which is not committed. Options: `--group 1|2|all`,
+`--out DIR`, `--no-open`. Needs Quarto.
 
 ## Regenerating the list
 

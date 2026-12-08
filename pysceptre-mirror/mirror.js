@@ -1,6 +1,6 @@
 // Shows the mirror list (window.MIRROR, written by build_page_data.py) on overview.qmd.
 {
-const M = window.MIRROR.mirror, R = window.MIRROR.report;
+const M = window.MIRROR.mirror, R = window.MIRROR.report, C = window.MIRROR.checked;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const anchor = n => "fn-" + n.replace(/[^A-Za-z0-9]+/g, "-");
@@ -82,7 +82,7 @@ function entry(f) {
   let check = "";
   if (f.group === 1 && f.check) {
     const items = f.check.details.map(d => `<li class="${d.startsWith("info") ? "info" : ""}">${esc(d.replace(/^\w+\s*:\s*/, ""))}</li>`).join("");
-    check = `<h4>In pysceptre v0.6.0: <span class="${checkClass(f)}">${esc(checkText(f))}</span></h4>${items ? `<ul class="mirror-check">${items}</ul>` : ""}`;
+    check = `<h4>In ${esc(C.name)}: <span class="${checkClass(f)}">${esc(checkText(f))}</span></h4>${items ? `<ul class="mirror-check">${items}</ul>` : ""}`;
   }
   const badges = [statusBadge(f), `<span class="badge text-bg-light border">Group ${f.group}</span>`];
   if (isOpen(f)) badges.push(`<span class="badge st-open">Open call</span>`);
@@ -91,7 +91,7 @@ function entry(f) {
     <summary>
       <span class="names"><code class="rn">${esc(f.r_name)}</code><span class="arrow">→</span><code class="pn">${esc(target)}</code></span>
       <span class="badges">${badges.join("")}</span>
-      <span class="ck ${checkClass(f)}">${f.group === 1 ? "v0.6.0: " + esc(checkText(f)) : "later"}</span>
+      <span class="ck ${checkClass(f)}">${f.group === 1 ? esc(C.short) + ": " + esc(checkText(f)) : "later"}</span>
     </summary>
     <div class="body">
       <div class="sigs">
@@ -111,7 +111,7 @@ const matching = g1.filter(f => f.check?.status.includes("matching")).length;
 $("mirror-figs").innerHTML = [
   [`${ported} of ${F.length}`, "sceptre functions pysceptre will have"],
   [g1.length, "can be ported now (group 1)"],
-  [`${matching} of ${g1.length}`, "of those match in pysceptre v0.6.0"],
+  [`${matching} of ${g1.length}`, "of those match in " + C.name],
   [M.open_judgment_calls.length, "open judgment calls", "open"]
 ].map(([b, s, c]) => `<div class="fig ${c || ""}"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
 
@@ -125,7 +125,7 @@ const group = (g, list) => {
 };
 $("mirror-map").innerHTML = group("1", g1) + group("2", g2);
 $("mirror-legend").innerHTML = Object.entries(STATUS).map(([k, v]) => `<span><i class="sw st-${k}"></i>${esc(v)}</span>`).join("") +
-  `<span><i class="dot"></i>Open call</span><span>Small text: what the check found in pysceptre v0.6.0</span>`;
+  `<span><i class="dot"></i>Open call</span><span>Small text: what the check found in ${esc(C.name)}</span>`;
 
 // filters and the list
 const state = {q: "", group: "all", status: "all", open: false};
@@ -181,6 +181,7 @@ $("mirror-calls").innerHTML = M.open_judgment_calls.map(o => {
   const t = callTarget(o);
   return `<li><code>${esc(o.item)}</code><div>${esc(o.note)}${t ? ` <a href="#${anchor(t.r_name)}" data-go="${anchor(t.r_name)}">See ${esc(t.r_name)}</a>` : ""}</div></li>`;
 }).join("");
+document.querySelectorAll(".mirror-checked").forEach(e => { e.textContent = C.name; });
 $("mirror-extras").innerHTML = R.extras.map(n => `<code>${esc(n)}</code>`).join(", ") || "none";
 const module = (R.header.find(l => l.startsWith("module:")) || "").replace(/^module:\s*/, "");
 $("mirror-source").textContent = `Built from the sceptre ${M.source.version} API snapshot (md5 ${M.source.snapshot_md5}); group 2 from ${M.planned_source.source}. Checked: ${module}.`;
