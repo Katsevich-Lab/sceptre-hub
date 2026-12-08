@@ -1,5 +1,5 @@
 # Builds the SCEPTRE site and publishes it with GitHub Pages: site/index.md,
-# ROADMAP.md, and from each format folder SPEC.md and RATIONALE.md, rendered as
+# ROADMAP.md, CORE.md, and from each format folder SPEC.md and RATIONALE.md, rendered as
 # they are, and overview.qmd, which is run and reports the results of the
 # verification suites. The suites are not run here. Each format's own workflow
 # runs them and keeps their results, and this build starts when one of those
@@ -15,6 +15,7 @@ on:
     paths:
       - "site/**"
       - "ROADMAP.md"
+      - "CORE.md"
       # the text of the formats, which their own checks do not cover
       - "perturb-seq-data-format/SPEC.md"
       - "perturb-seq-data-format/RATIONALE.md"

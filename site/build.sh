@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds the SCEPTRE site in site/_site: a home page, the roadmap and, under
-# file-formats/, the two formats. The sources are index.md here, ROADMAP.md, and
+# Builds the SCEPTRE site in site/_site: a home page, the roadmap, the core
+# analysis and, under file-formats/, the two formats. The sources are index.md
+# here, ROADMAP.md, CORE.md, and
 # the files of the two format folders: SPEC.md and RATIONALE.md, rendered as
 # they are, and overview.qmd, which is run. The folders are copied to a work
 # folder and rendered there as one Quarto website, so nothing is written into
@@ -27,7 +28,15 @@ cp file-formats.md _work/file-formats/index.md
 printf -- '---\ntitle: Roadmap\n---\n' > _work/roadmap.qmd
 sed -e '1d' -e 's/^```mermaid$/```{mermaid}/' \
     -e 's#(perturb-seq-data-format/)#(file-formats/perturb-seq-data-format/overview.qmd)#g' \
-    -e 's#(sceptre-analysis-format/)#(file-formats/sceptre-analysis-format/overview.qmd)#g' ../ROADMAP.md >> _work/roadmap.qmd
+    -e 's#(sceptre-analysis-format/)#(file-formats/sceptre-analysis-format/overview.qmd)#g' \
+    -e 's#(CORE.md)#(core.md)#g' ../ROADMAP.md >> _work/roadmap.qmd
+# the core analysis: its heading becomes the page title, and its links to the
+# format folders go to their overviews
+[ "$(head -n 1 ../CORE.md)" = "# The core analysis" ] || { echo "CORE.md does not start with its heading." >&2; exit 1; }
+printf -- '---\ntitle: The core analysis\n---\n' > _work/core.md
+sed -e '1d' \
+    -e 's#(perturb-seq-data-format/)#(file-formats/perturb-seq-data-format/overview.qmd)#g' \
+    -e 's#(sceptre-analysis-format/)#(file-formats/sceptre-analysis-format/overview.qmd)#g' ../CORE.md >> _work/core.md
 for format in perturb-seq-data-format sceptre-analysis-format; do
     if [ ! -d "../$format/verify/out/results" ]; then
         echo "Run $format/verify/run.sh first: the overview reports its results." >&2

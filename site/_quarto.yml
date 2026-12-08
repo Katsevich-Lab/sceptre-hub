@@ -4,6 +4,7 @@ project:
   render:
     - index.md
     - roadmap.qmd
+    - core.md
     - file-formats/index.md
     - file-formats/perturb-seq-data-format/overview.qmd
     - file-formats/perturb-seq-data-format/SPEC.md
@@ -23,29 +24,33 @@ website:
   search: true
   sidebar:
     style: docked
-    collapse-level: 3
+    collapse-level: 4
     contents:
       - text: Home
         href: index.md
-      - text: Roadmap
-        href: roadmap.qmd
-      - section: File formats
-        href: file-formats/index.md
+      - section: Development
         contents:
-          - section: Perturb-seq data file format
-            href: file-formats/perturb-seq-data-format/overview.qmd
+          - text: Roadmap
+            href: roadmap.qmd
+          - text: Core analysis
+            href: core.md
+          - section: File formats
+            href: file-formats/index.md
             contents:
-              - text: Specification
-                href: file-formats/perturb-seq-data-format/SPEC.md
-              - text: Rationale
-                href: file-formats/perturb-seq-data-format/RATIONALE.md
-          - section: sceptre analysis format
-            href: file-formats/sceptre-analysis-format/overview.qmd
-            contents:
-              - text: Specification
-                href: file-formats/sceptre-analysis-format/SPEC.md
-              - text: Rationale
-                href: file-formats/sceptre-analysis-format/RATIONALE.md
+              - section: Perturb-seq data file format
+                href: file-formats/perturb-seq-data-format/overview.qmd
+                contents:
+                  - text: Specification
+                    href: file-formats/perturb-seq-data-format/SPEC.md
+                  - text: Rationale
+                    href: file-formats/perturb-seq-data-format/RATIONALE.md
+              - section: sceptre analysis format
+                href: file-formats/sceptre-analysis-format/overview.qmd
+                contents:
+                  - text: Specification
+                    href: file-formats/sceptre-analysis-format/SPEC.md
+                  - text: Rationale
+                    href: file-formats/sceptre-analysis-format/RATIONALE.md
 
 from: markdown+gfm_auto_identifiers
 execute:
