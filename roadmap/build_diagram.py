@@ -7,9 +7,10 @@ everything else is computed. Columns come from the dependencies (the longest
 chain), unless fixed by hand; vertical positions are set by hand. An arrow runs
 from a step to one that cannot start without it.
 
+Each step has an issue in sceptre-hub (ISSUES), and a click on a step opens it.
 --svg writes the drawing that ROADMAP.md shows; each step's details are its
 tooltip. --fragment writes the same drawing as an HTML block for the site, with
-the details shown on hover or tap. Standard library only.
+the details shown on hover. Standard library only.
 """
 
 import argparse
@@ -19,6 +20,7 @@ from collections import defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+ISSUE_URL = "https://github.com/Katsevich-Lab/sceptre-hub/issues/{}"
 
 # kind of step: fill, outline, legend name
 KINDS = {"F": ("#F1EFE8", "#5F5E5A", "Shared"), "R": ("#E6F1FB", "#185FA5", "R package"),
@@ -40,6 +42,9 @@ STEPS = {
     "RB": ("Bioconductor submission", "R"),
     "PD": ("Add pysceptre documentation to book", "Py"),
 }
+# id: the step's issue in sceptre-hub
+ISSUES = {"F2": 16, "F1": 17, "F3": 18, "R3": 19, "PA": 20, "RB": 21, "N1": 22,
+          "RD": 23, "PB": 24, "R8": 25, "ND": 26, "PD": 27, "P9": 28}
 # id: (what it covers, done when)
 DETAILS = {
     "F1": ("Land the frozen-behaviour suite: 32 cases recorded from 0.99.1, and the snapshot of the exported functions with their arguments and defaults. Add runs with counts in .odm files, the intermediate tables Python needs to match, a pipeline run, and a dataset above 1,000 cells.",
@@ -111,7 +116,7 @@ def layout():
         assert column[a] > column[b], (a, b)
     for a, b in NEEDS_SAME_COLUMN:
         assert column[a] == column[b], (a, b)
-    assert set(ROW) == set(STEPS) == set(DETAILS)
+    assert set(ROW) == set(STEPS) == set(DETAILS) == set(ISSUES)
     return column
 
 
@@ -188,7 +193,8 @@ def draw(id_prefix=""):
         fill, stroke, _ = KINDS[n[0]]
         x, yc = left(column[n]), y(ROW[n])
         what, done = DETAILS[n]
-        o.append(f'<g class="step" tabindex="0" data-title="{esc(label)}" data-what="{esc(what)}" data-done="{esc(done)}">'
+        o.append(f'<a href="{ISSUE_URL.format(ISSUES[n])}" target="_blank">'
+                 f'<g class="step" data-title="{esc(label)}" data-what="{esc(what)}" data-done="{esc(done)}" data-issue="{ISSUES[n]}">'
                  f'<title>{esc(label + ". " + what + " Done when: " + done)}</title>')
         o.append(f'<rect x="{x}" y="{yc-H/2}" width="{W}" height="{H}" rx="5" fill="{fill}" stroke="{stroke}" stroke-width="1.6"/>')
         lines = textwrap.wrap(label, WRAP)
@@ -196,7 +202,7 @@ def draw(id_prefix=""):
             ty = yc + 4.5 + (i - (len(lines) - 1) / 2) * 15
             o.append(f'<text x="{x+W/2}" y="{ty:.0f}" text-anchor="middle" font-size="{FONT}" fill="#222">{esc(ln)}</text>')
         o.append(f'<text x="{x+W-4}" y="{yc+H/2-4}" text-anchor="end" font-size="11" font-weight="700" fill="{stroke}">{tag}</text>')
-        o.append('</g>')
+        o.append('</g></a>')
     for k, (label, c0, c1) in enumerate(TIMELINE):
         x0, x1 = max(6, left(c0) - gap / 2 + 3), min(width - 6, left(c1) + W + gap / 2 - 3)
         o.append(f'<rect x="{x0:.0f}" y="{timeline_y}" width="{x1-x0:.0f}" height="26" rx="4" fill="{"#eef0f3" if k % 2 == 0 else "#e2e6eb"}"/>')
@@ -213,8 +219,12 @@ def draw(id_prefix=""):
 FRAGMENT = """<style>
 .work-plan { position: relative; overflow-x: auto; margin: 0.5rem 0 1rem; }
 .work-plan svg { display: block; width: 100%; height: auto; min-width: 820px; }
-.work-plan .step { cursor: pointer; outline: none; }
-.work-plan .step:hover rect, .work-plan .step:focus rect { filter: brightness(0.95); }
+.work-plan .step { cursor: pointer; }
+.work-plan a:hover rect, .work-plan a:focus rect { filter: brightness(0.95); }
+.work-plan a, .work-plan a text { text-decoration: none; }
+.work-plan a:focus { outline: none; }
+.work-plan a:focus-visible rect { stroke-width: 3; }
+.work-plan-hint { font-size: 0.9rem; color: #6c757d; margin: 0.25rem 0 1rem; }
 .work-plan-tip { position: fixed; display: none; max-width: 26rem; background: #fff; border: 1px solid #ced4da; border-radius: 0.5rem;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); padding: 0.7rem 0.85rem; font-size: 0.88rem; line-height: 1.45; z-index: 1100; }
 .work-plan-tip h4 { font-size: 0.95rem; margin: 0 0 0.4rem; }
@@ -224,14 +234,14 @@ FRAGMENT = """<style>
 <div class="work-plan">
 SVG
 </div>
+<p class="work-plan-hint">Hover over a step for what it covers and when it is done; click it to open its issue.</p>
 <div class="work-plan-tip" role="tooltip"></div>
 <script>
 {
   const tip = document.querySelector(".work-plan-tip");
   const esc = t => { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; };
-  let pinned = null;
   function show(g, x, y) {
-    tip.innerHTML = "<h4>" + esc(g.dataset.title) + "</h4><p><strong>Covers</strong> " + esc(g.dataset.what) +
+    tip.innerHTML = "<h4>" + esc(g.dataset.title) + " <small>#" + esc(g.dataset.issue) + "</small></h4><p><strong>Covers</strong> " + esc(g.dataset.what) +
       "</p><p><strong>Done when</strong> " + esc(g.dataset.done) + "</p>";
     tip.style.display = "block";
     place(x, y);
@@ -243,18 +253,17 @@ SVG
     if (top + h > innerHeight - 8) top = Math.max(8, innerHeight - h - 8);
     tip.style.left = left + "px"; tip.style.top = top + "px";
   }
-  function hide() { tip.style.display = "none"; pinned = null; }
+  function hide() { tip.style.display = "none"; }
   document.querySelectorAll(".work-plan .step").forEach(g => {
+    const a = g.parentNode;
     g.querySelector("title")?.remove();
-    g.addEventListener("mouseenter", e => { if (!pinned) show(g, e.clientX, e.clientY); });
-    g.addEventListener("mousemove", e => { if (!pinned) place(e.clientX, e.clientY); });
-    g.addEventListener("mouseleave", () => { if (!pinned) hide(); });
-    g.addEventListener("click", e => { e.stopPropagation(); if (pinned === g) { hide(); return; } show(g, e.clientX, e.clientY); pinned = g; });
-    g.addEventListener("focus", () => { const r = g.getBoundingClientRect(); show(g, r.right, r.top); });
-    g.addEventListener("blur", () => { if (!pinned) hide(); });
+    g.addEventListener("mouseenter", e => show(g, e.clientX, e.clientY));
+    g.addEventListener("mousemove", e => place(e.clientX, e.clientY));
+    g.addEventListener("mouseleave", hide);
+    a.addEventListener("focus", () => { const r = g.getBoundingClientRect(); show(g, r.right, r.top); });
+    a.addEventListener("blur", hide);
   });
-  document.addEventListener("click", () => { if (pinned) hide(); });
-  addEventListener("scroll", () => { if (pinned) hide(); }, {passive: true});
+  addEventListener("scroll", hide, {passive: true});
 }
 </script>
 """

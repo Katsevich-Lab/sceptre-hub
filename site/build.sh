@@ -25,7 +25,7 @@ mkdir _work/file-formats
 cp file-formats.md _work/file-formats/index.md
 # the roadmap: its heading becomes the page title, the page is full width for
 # its tables and work plan, the work plan is drawn as an HTML block whose steps
-# show their details, and its links to the format folders
+# show their details and open their issues, and its links to the format folders
 # and the mirror list go to their pages
 [ "$(head -n 1 ../ROADMAP.md)" = "# SCEPTRE roadmap" ] || { echo "ROADMAP.md does not start with its heading." >&2; exit 1; }
 python3 ../roadmap/build_diagram.py --svg _work/work-plan.svg --fragment _work/work-plan.html
@@ -35,8 +35,6 @@ grep -q '^!\[The work plan' ../ROADMAP.md || { echo "ROADMAP.md does not show th
 printf -- '---\ntitle: Roadmap\npage-layout: full\ntoc: false\n---\n' > _work/roadmap.qmd
 sed -e '1d' \
     -e '/^!\[The work plan/{r _work/work-plan.block' -e 'd;}' \
-    -e 's#^The steps, what each covers and when it is done are listed in$#Hover over or tap a step to see what it covers and when it is done. The steps are listed in#' \
-    -e 's#(roadmap/build_diagram.py)#(https://github.com/Katsevich-Lab/sceptre-hub/blob/main/roadmap/build_diagram.py)#g' \
     -e 's#(perturb-seq-data-format/)#(file-formats/perturb-seq-data-format/overview.qmd)#g' \
     -e 's#(sceptre-analysis-format/)#(file-formats/sceptre-analysis-format/overview.qmd)#g' \
     -e 's#(pysceptre-mirror/)#(pysceptre-mirror/overview.qmd)#g' ../ROADMAP.md >> _work/roadmap.qmd
