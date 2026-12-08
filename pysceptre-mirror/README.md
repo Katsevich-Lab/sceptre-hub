@@ -20,6 +20,34 @@ importable pysceptre with that list. Functions and keyword arguments that only
 pysceptre has are the Python maintainer's call; the checker reports them for
 information only.
 
+## See the page for your own pysceptre
+
+The site's page checks the released pysceptre v0.6.0. To see it for the
+pysceptre you are working on, uncommitted changes included:
+
+1. Install [Quarto](https://quarto.org/docs/get-started/), and clone this
+   repository (it holds the list and the reference results):
+   ```sh
+   git clone https://github.com/Katsevich-Lab/sceptre-hub
+   ```
+2. Use the Python environment in which your pysceptre is installed, as an
+   editable install (`pip install -e /path/to/pysceptre`), so that the page
+   follows your working tree. The checks need nothing more than pysceptre
+   itself already needs (numpy, pandas, scipy).
+3. Run, with that environment's Python:
+   ```sh
+   cd sceptre-hub/pysceptre-mirror
+   /path/to/pysceptre/.venv/bin/python preview.py
+   ```
+
+It checks your signatures, replays sceptre's reference cases against your
+functions, renders the page into `_preview/` and opens it. After a change, run
+it again and reload. The page names the branch and commit it checked, and
+whether there were uncommitted changes. A few cases read sceptre's example
+files; to include them, pass `--extdata /path/to/sceptre/inst/extdata` from a
+sceptre checkout. More options are under
+[Seeing the page for your pysceptre](#seeing-the-page-for-your-pysceptre).
+
 ## Files
 
 | File | What it is |
