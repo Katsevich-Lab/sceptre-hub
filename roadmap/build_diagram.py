@@ -99,6 +99,9 @@ def fetch():
         return answer
     status = {i["number"]: (v["status"] or {}).get("name")
               for i in found for v in i["projectItems"]["nodes"] if v["project"]["number"] == PROJECT}
+    if not status:  # a token that cannot read the project sees no project items, without an error
+        print("warning: no step is in the work plan project as this token sees it, so open steps are drawn as to do",
+              file=sys.stderr)
     for i in answer["data"]["repository"]["issues"]["nodes"]:
         i["status"] = status.get(i["number"])
     return answer
