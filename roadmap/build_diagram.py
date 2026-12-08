@@ -267,8 +267,8 @@ def draw(plan, id_prefix=""):
     legend = [("Where it lands", [(box(f, k, ""), name) for f, k, name, _ in KINDS.values()]),
               ("Status", [((lambda key: lambda lx, ly: status_icon(key, lx + 6.5, ly - 4.5))(key), name)
                           for key, (name, _) in STATUS.items()]),
-              ("Deadline of its goals", [(box("#fff", "#5F5E5A", ""), "Some hard"),
-                                         (box("#fff", "#5F5E5A", ' stroke-dasharray="3 2"'), "All soft")])]
+              ("Deadline type", [(box("#fff", "#5F5E5A", ""), "Hard"),
+                                         (box("#fff", "#5F5E5A", ' stroke-dasharray="3 2"'), "Soft")])]
     ncols = max(len(items) for _, items in legend)
     widths = [max((19 + 7.5 * len(items[k][1]) + 22 for _, items in legend if k < len(items)), default=0)
               for k in range(ncols)]
