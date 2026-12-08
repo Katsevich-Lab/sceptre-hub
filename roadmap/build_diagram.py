@@ -6,15 +6,19 @@ Each step of the work plan is an issue in sceptre-hub labelled "work plan", and
 the issues are the only place the plan is written: the title names the step,
 the body says what it covers and when it is done, a label says where it lands
 (shared, R package, Python package, pipeline), the milestone is its month, and
-its blocked-by links are the steps it needs. This script reads them with the
+its blocked-by links are the steps it needs, and its Status in the work plan
+project (Todo, In Progress, Done) is its status. This script reads them with the
 GitHub CLI (gh) and draws them. All it adds is layout: the row of each step
 (ROW) and, where the nearest gap is not the clearest, the row a long arrow runs
 in (CHANNEL). A new step needs a row here before the diagram can be drawn.
 
 Columns are the milestones, in order of due date. An arrow runs from a step to
 one that cannot start without it: left to right, or straight up or down
-between two steps of the same month. Steps closed as completed are drawn as
-done; steps closed as not planned are left out.
+between two steps of the same month. Each box shows its status in its top
+right corner, with GitHub's colours. Steps closed as completed are done
+whatever their Status; steps closed as not planned are left out. Reading the
+project needs a token that can read organization projects; without one, every
+open step is drawn as to do and a warning is printed.
 
 --fragment writes an HTML block for the site, whose steps show their details on
 hover and open their issues on click. --svg writes the drawing alone, for a
@@ -27,11 +31,13 @@ import html
 import json
 import re
 import subprocess
+import sys
 import textwrap
 from collections import defaultdict
 from pathlib import Path
 
 REPO_OWNER, REPO_NAME, LABEL = "Katsevich-Lab", "sceptre-hub", "work plan"
+PROJECT = 10  # the work plan project, whose Status field holds each step's status
 
 # label: kind of step (fill, outline, legend name, corner tag)
 KINDS = {"shared": ("#F1EFE8", "#5F5E5A", "Shared", ""),
@@ -51,6 +57,10 @@ W, H, PITCH, X0, ROWP = 230, 62, 310, 20, 88
 FONT, WRAP = 14, 30
 ARROW = "#666666"
 
+# status: (legend name, colour), the colours GitHub gives the three statuses
+STATUS = {"todo": ("To do", "#59636e"), "doing": ("In progress", "#9a6700"), "done": ("Done", "#8250df")}
+STATUS_NAMES = {"Todo": "todo", "In Progress": "doing", "Done": "done"}
+
 QUERY = """query($owner: String!, $name: String!, $label: String!) {
   repository(owner: $owner, name: $name) {
     issues(first: 100, labels: [$label], states: [OPEN, CLOSED]) {
@@ -60,11 +70,34 @@ QUERY = """query($owner: String!, $name: String!, $label: String!) {
         blockedBy(first: 50) { nodes { number repository { nameWithOwner } } } } } } }"""
 
 
+STATUS_QUERY = """query($owner: String!, $name: String!, $label: String!) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 100, labels: [$label], states: [OPEN, CLOSED]) {
+      nodes { number
+        projectItems(first: 20) { nodes { project { number }
+          status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } } } }"""
+
+
+def graphql(query):
+    return subprocess.run(["gh", "api", "graphql", "-f", f"query={query}", "-F", f"owner={REPO_OWNER}",
+                           "-F", f"name={REPO_NAME}", "-F", f"label={LABEL}"],
+                          check=True, capture_output=True, text=True).stdout
+
+
 def fetch():
-    out = subprocess.run(["gh", "api", "graphql", "-f", f"query={QUERY}", "-F", f"owner={REPO_OWNER}",
-                          "-F", f"name={REPO_NAME}", "-F", f"label={LABEL}"],
-                         check=True, capture_output=True, text=True).stdout
-    return json.loads(out)
+    """The issues, each with its Status in the project where the token can read it."""
+    answer = json.loads(graphql(QUERY))
+    try:
+        found = json.loads(graphql(STATUS_QUERY))["data"]["repository"]["issues"]["nodes"]
+    except (subprocess.CalledProcessError, KeyError, TypeError) as e:
+        print("warning: could not read the work plan project, so open steps are drawn as to do:",
+              getattr(e, "stderr", "") or e, file=sys.stderr)
+        return answer
+    status = {i["number"]: (v["status"] or {}).get("name")
+              for i in found for v in i["projectItems"]["nodes"] if v["project"]["number"] == PROJECT}
+    for i in answer["data"]["repository"]["issues"]["nodes"]:
+        i["status"] = status.get(i["number"])
+    return answer
 
 
 def section(body, name):
@@ -89,8 +122,10 @@ def read_plan(answer):
             problems.append(f"a row in ROW of roadmap/build_diagram.py")
         if problems:
             raise SystemExit(f"Step #{i['number']} ({i['title']}) needs " + " and ".join(problems) + ".")
+        done = i["state"] == "CLOSED"
         steps[i["number"]] = {
-            "title": i["title"], "url": i["url"], "kind": kinds[0], "done": i["state"] == "CLOSED",
+            "title": i["title"], "url": i["url"], "kind": kinds[0], "done": done,
+            "status": "done" if done else STATUS_NAMES.get(i.get("status"), "todo"),
             "milestone": (i["milestone"]["dueOn"] or "", i["milestone"]["title"]),
             "covers": section(i["body"], "Covers"), "done_when": section(i["body"], "Done when"),
             "needs": [b["number"] for b in i["blockedBy"]["nodes"]
@@ -124,8 +159,7 @@ def draw(plan, id_prefix=""):
     def left(c):
         return X0 + c * PITCH
     timeline_y = y(max(rows.values())) + H / 2 + 26
-    legend_y = timeline_y + 48
-    height = legend_y + 18
+    height = timeline_y + 26 + 8
     width = X0 + (ncol - 1) * PITCH + W + 22
     for c in range(ncol):
         ys = sorted(y(rows[n]) for n in steps if column[n] == c)
@@ -187,7 +221,7 @@ def draw(plan, id_prefix=""):
         s = steps[n]
         fill, stroke, _, tag = KINDS[s["kind"]]
         x, yc = left(column[n]), y(rows[n])
-        state = "done" if s["done"] else ""
+        state = STATUS[s["status"]][0].lower()
         o.append(f'<g class="step" role="link" tabindex="0" data-href="{esc(s["url"])}" data-title="{esc(s["title"])}" data-what="{esc(s["covers"])}" data-done="{esc(s["done_when"])}" '
                  f'data-issue="{n}" data-state="{state}">'
                  f'<title>{esc(s["title"] + ". " + s["covers"] + " Done when: " + s["done_when"])}</title>')
@@ -198,21 +232,45 @@ def draw(plan, id_prefix=""):
         for i, ln in enumerate(lines):
             ty = yc + 4.5 + (i - (len(lines) - 1) / 2) * 15
             o.append(f'<text x="{x+W/2}" y="{ty:.0f}" text-anchor="middle" font-size="{FONT}" fill="{ink}">{esc(ln)}</text>')
-        corner = ("✓ done  " if s["done"] else "") + tag
-        o.append(f'<text x="{x+W-4}" y="{yc+H/2-4}" text-anchor="end" font-size="11" font-weight="700" fill="{stroke}">{esc(corner)}</text>')
+        o.append(f'<text x="{x+W-4}" y="{yc+H/2-4}" text-anchor="end" font-size="11" font-weight="700" fill="{stroke}">{esc(tag)}</text>')
+        o.append(status_icon(s["status"], x + W - 12, yc - H / 2 + 12))
         o.append('</g>')
     for k, label in enumerate(months):
         shade = "#eef0f3" if k % 2 == 0 else "#e2e6eb"
         x0, x1 = max(6, left(k) - gap / 2 + 3), min(width - 6, left(k) + W + gap / 2 - 3)
         o.append(f'<rect x="{x0:.0f}" y="{timeline_y}" width="{x1-x0:.0f}" height="26" rx="4" fill="{shade}"/>')
         o.append(f'<text x="{(x0+x1)/2:.0f}" y="{timeline_y+17.5}" text-anchor="middle" font-size="13" font-weight="600" fill="#555">{esc(label)}</text>')
-    lx = X0
+    # the legend, in the top left corner, which the steps leave empty
+    ly = top - 14
+    o.append(f'<text x="{X0}" y="{ly}" font-size="13" font-weight="600" fill="#444">Where it lands</text>')
+    lx = X0 + 112
     for fill, stroke, name, _ in KINDS.values():
-        o.append(f'<rect x="{lx}" y="{legend_y-11}" width="13" height="13" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>')
-        o.append(f'<text x="{lx+19}" y="{legend_y}" font-size="13" fill="#444">{esc(name)}</text>')
-        lx += 19 + 8 * len(name) + 26
+        o.append(f'<rect x="{lx}" y="{ly-11}" width="13" height="13" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>')
+        o.append(f'<text x="{lx+19}" y="{ly}" font-size="13" fill="#444">{esc(name)}</text>')
+        lx += 19 + 7.5 * len(name) + 20
+    ly += 28
+    o.append(f'<text x="{X0}" y="{ly}" font-size="13" font-weight="600" fill="#444">Status</text>')
+    lx = X0 + 112
+    for key, (name, _) in STATUS.items():
+        o.append(status_icon(key, lx + 6.5, ly - 4.5))
+        o.append(f'<text x="{lx+19}" y="{ly}" font-size="13" fill="#444">{esc(name)}</text>')
+        lx += 19 + 7.5 * len(name) + 20
     o.append('</svg>')
     return "\n".join(o)
+
+
+def status_icon(status, cx, cy, r=6.5):
+    """GitHub's marks: an open circle to do, a half-filled one in progress, a check in a disc done."""
+    colour = STATUS[status][1]
+    if status == "done":
+        return (f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r}" fill="{colour}"/>'
+                f'<path d="M{cx-3:.1f} {cy:.1f}l2.1 2.2l4-4.3" fill="none" stroke="#fff" stroke-width="1.7" '
+                f'stroke-linecap="round" stroke-linejoin="round"/>')
+    ring = f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r-0.8}" fill="#fff" stroke="{colour}" stroke-width="1.6"/>'
+    if status == "doing":
+        h = r - 3
+        ring += f'<path d="M{cx:.1f} {cy-h:.1f}A{h} {h} 0 0 1 {cx:.1f} {cy+h:.1f}z" fill="{colour}"/>'
+    return ring
 
 
 FRAGMENT = """<style>

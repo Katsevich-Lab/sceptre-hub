@@ -123,9 +123,13 @@ jobs:
           }
           fetch perturb-seq-data-format results-ubuntu-latest || perturb-seq-data-format/verify/run.sh
           fetch sceptre-analysis-format results-format-ubuntu-latest results-writers-ubuntu-latest || sceptre-analysis-format/verify/run.sh
+      # The work plan shows each step's Status from the organization project,
+      # which the workflow's own token cannot read: WORK_PLAN_TOKEN is a token
+      # that can read the project and this repository's issues. Without it the
+      # site still builds, with every open step drawn as to do.
       - name: Build the site
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.WORK_PLAN_TOKEN || github.token }}
         run: SCEPTRE_FORMAT_PYTHON="$(command -v python)" site/build.sh
       - uses: actions/upload-pages-artifact@v3
         with:
