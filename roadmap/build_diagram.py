@@ -7,7 +7,9 @@ the issues are the only place the plan is written: the title names the step,
 the body says what it covers and when it is done, a label says where it lands
 (shared, R package, Python package, pipeline), the milestone is its month, and
 its blocked-by links are the steps it needs, and its Status in the work plan
-project (Todo, In Progress, Done) is its status. This script reads them with the
+project (Todo, In Progress, Done) is its status; its "Goals it serves" names
+goals in the table of ROADMAP.md, whose Type says if a goal's deadline is hard
+or soft. This script reads them with the
 GitHub CLI (gh) and draws them. All it adds is layout: the row of each step
 (ROW) and, where the nearest gap is not the clearest, the row a long arrow runs
 in (CHANNEL). A new step needs a row here before the diagram can be drawn.
@@ -15,7 +17,8 @@ in (CHANNEL). A new step needs a row here before the diagram can be drawn.
 Columns are the milestones, in order of due date. An arrow runs from a step to
 one that cannot start without it: left to right, or straight up or down
 between two steps of the same month. Each box shows its status in its top
-right corner, with GitHub's colours. Steps closed as completed are done
+right corner, with GitHub's colours, and a step that serves only goals with
+soft deadlines has a dashed border. Steps closed as completed are done
 whatever their Status; steps closed as not planned are left out. Reading the
 project needs a token that can read organization projects; without one, every
 open step is drawn as to do and a warning is printed.
@@ -37,6 +40,7 @@ from collections import defaultdict
 from pathlib import Path
 
 REPO_OWNER, REPO_NAME, LABEL = "Katsevich-Lab", "sceptre-hub", "work plan"
+ROADMAP = Path(__file__).resolve().parent.parent / "ROADMAP.md"
 PROJECT = 10  # the work plan project, whose Status field holds each step's status
 
 # label: kind of step (fill, outline, legend name, corner tag)
@@ -105,7 +109,16 @@ def section(body, name):
     return " ".join(m.group(1).split()) if m else ""
 
 
-def read_plan(answer):
+def goal_types(text):
+    """Goal name: its deadline type (hard or soft), from the goals table of ROADMAP.md."""
+    rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in text.splitlines()
+            if line.startswith("|")]
+    header = next(r for r in rows if r[0] == "Goal")
+    col = header.index("Type")
+    return {r[0].strip("*"): r[col].lower() for r in rows if r[0].startswith("**")}
+
+
+def read_plan(answer, types):
     """The steps, the milestones in order, and the dependencies between steps."""
     nodes = answer["data"]["repository"]["issues"]["nodes"]
     steps = {}
@@ -120,12 +133,18 @@ def read_plan(answer):
             problems.append("a milestone (its month)")
         if i["number"] not in ROW:
             problems.append(f"a row in ROW of roadmap/build_diagram.py")
+        goals = [g.strip() for g in section(i["body"], "Goals it serves").split(";") if g.strip()]
+        unknown = [g for g in goals if g not in types]
+        if not goals or unknown:
+            problems.append("goals it serves named as in the table of ROADMAP.md"
+                            + (f" (not there: {', '.join(unknown)})" if unknown else ""))
         if problems:
             raise SystemExit(f"Step #{i['number']} ({i['title']}) needs " + " and ".join(problems) + ".")
         done = i["state"] == "CLOSED"
         steps[i["number"]] = {
             "title": i["title"], "url": i["url"], "kind": kinds[0], "done": done,
             "status": "done" if done else STATUS_NAMES.get(i.get("status"), "todo"),
+            "soft": all(types[g] == "soft" for g in goals),
             "milestone": (i["milestone"]["dueOn"] or "", i["milestone"]["title"]),
             "covers": section(i["body"], "Covers"), "done_when": section(i["body"], "Done when"),
             "needs": [b["number"] for b in i["blockedBy"]["nodes"]
@@ -226,7 +245,8 @@ def draw(plan, id_prefix=""):
                  f'data-issue="{n}" data-state="{state}">'
                  f'<title>{esc(s["title"] + ". " + s["covers"] + " Done when: " + s["done_when"])}</title>')
         faded = ' opacity="0.55"' if s["done"] else ""
-        o.append(f'<rect x="{x}" y="{yc-H/2}" width="{W}" height="{H}" rx="5" fill="{fill}" stroke="{stroke}" stroke-width="1.6"{faded}/>')
+        dash = ' stroke-dasharray="6 4"' if s["soft"] else ""
+        o.append(f'<rect x="{x}" y="{yc-H/2}" width="{W}" height="{H}" rx="5" fill="{fill}" stroke="{stroke}" stroke-width="1.6"{dash}{faded}/>')
         ink = "#777" if s["done"] else "#222"
         lines = textwrap.wrap(s["title"], WRAP)
         for i, ln in enumerate(lines):
@@ -240,21 +260,27 @@ def draw(plan, id_prefix=""):
         x0, x1 = max(6, left(k) - gap / 2 + 3), min(width - 6, left(k) + W + gap / 2 - 3)
         o.append(f'<rect x="{x0:.0f}" y="{timeline_y}" width="{x1-x0:.0f}" height="26" rx="4" fill="{shade}"/>')
         o.append(f'<text x="{(x0+x1)/2:.0f}" y="{timeline_y+17.5}" text-anchor="middle" font-size="13" font-weight="600" fill="#555">{esc(label)}</text>')
-    # the legend, in the top left corner, which the steps leave empty
-    ly = top - 14
-    o.append(f'<text x="{X0}" y="{ly}" font-size="13" font-weight="600" fill="#444">Where it lands</text>')
-    lx = X0 + 112
-    for fill, stroke, name, _ in KINDS.values():
-        o.append(f'<rect x="{lx}" y="{ly-11}" width="13" height="13" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>')
-        o.append(f'<text x="{lx+19}" y="{ly}" font-size="13" fill="#444">{esc(name)}</text>')
-        lx += 19 + 7.5 * len(name) + 20
-    ly += 28
-    o.append(f'<text x="{X0}" y="{ly}" font-size="13" font-weight="600" fill="#444">Status</text>')
-    lx = X0 + 112
-    for key, (name, _) in STATUS.items():
-        o.append(status_icon(key, lx + 6.5, ly - 4.5))
-        o.append(f'<text x="{lx+19}" y="{ly}" font-size="13" fill="#444">{esc(name)}</text>')
-        lx += 19 + 7.5 * len(name) + 20
+    # the legend, in the top left corner, which the steps leave empty: one row
+    # each, its marks in columns shared by the rows
+    box = lambda fill, stroke, dash: (lambda lx, ly: f'<rect x="{lx}" y="{ly-11}" width="13" height="13" fill="{fill}" '
+                                      f'stroke="{stroke}" stroke-width="1.5"{dash}/>')
+    legend = [("Where it lands", [(box(f, k, ""), name) for f, k, name, _ in KINDS.values()]),
+              ("Status", [((lambda key: lambda lx, ly: status_icon(key, lx + 6.5, ly - 4.5))(key), name)
+                          for key, (name, _) in STATUS.items()]),
+              ("Deadline of its goals", [(box("#fff", "#5F5E5A", ""), "Some hard"),
+                                         (box("#fff", "#5F5E5A", ' stroke-dasharray="3 2"'), "All soft")])]
+    ncols = max(len(items) for _, items in legend)
+    widths = [max((19 + 7.5 * len(items[k][1]) + 22 for _, items in legend if k < len(items)), default=0)
+              for k in range(ncols)]
+    x_mark = X0 + 7.5 * max(len(head) for head, _ in legend) + 20
+    for r, (head, items) in enumerate(legend):
+        ly = top - 14 + 26 * r
+        o.append(f'<text x="{X0}" y="{ly}" font-size="13" font-weight="600" fill="#444">{esc(head)}</text>')
+        lx = x_mark
+        for k, (mark, name) in enumerate(items):
+            o.append(mark(lx, ly))
+            o.append(f'<text x="{lx+19}" y="{ly}" font-size="13" fill="#444">{esc(name)}</text>')
+            lx += widths[k]
     o.append('</svg>')
     return "\n".join(o)
 
@@ -337,7 +363,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not (args.fragment or args.svg):
         parser.error("give --fragment, --svg or both")
-    plan = read_plan(json.loads(Path(args.data).read_text()) if args.data else fetch())
+    plan = read_plan(json.loads(Path(args.data).read_text()) if args.data else fetch(), goal_types(ROADMAP.read_text()))
     if args.svg:
         Path(args.svg).write_text(draw(plan) + "\n")
     if args.fragment:
