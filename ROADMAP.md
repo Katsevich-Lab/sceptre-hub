@@ -16,7 +16,7 @@ deadline is one we aim for but can miss.
 | **One manual** | One manual that shows every step of the analysis in R, Python and the pipeline. | Hard | End of February 2027 |
 | **Improved scalability** | The R package gets faster model fitting and resampling code, with unchanged results. pysceptre supports NVIDIA GPUs: the association test runs on one NVIDIA GPU, for data loaded in memory, as an optional install. | Soft | End of February 2027 |
 | **MIT-licensed release** | sceptre, pysceptre and the pipeline released under the MIT license. | Soft | March 10, 2027 |
-| **In Bioconductor and scverse** | sceptre accepted into Bioconductor, and pysceptre listed in the scverse ecosystem, set up the scverse way (the cookiecutter-scverse layout, tests in CI, API documentation with Sphinx). | Soft | March 10, 2027 |
+| **Submitted to Bioconductor and scverse** | sceptre submitted to Bioconductor, and pysceptre submitted to the scverse ecosystem, set up the scverse way (the cookiecutter-scverse layout, tests in CI, API documentation with Sphinx). The deadline is for the submissions, which are in our hands; acceptance, the end goal, follows the reviews. | Soft | March 10, 2027 |
 
 ## Work plan
 
