@@ -52,8 +52,8 @@ KINDS = {"shared": ("#F1EFE8", "#5F5E5A", "Shared", ""),
 # issue number: vertical position of the step, in rows
 ROW = {16: 1, 17: 2, 18: 3,
        19: 1, 20: 3,
-       21: 0, 22: 1, 23: 2, 24: 3,
-       25: -0.85, 26: 1, 27: 2, 28: 3}
+       29: 0, 22: 1, 23: 2, 24: 3, 30: 4,
+       25: -0.85, 21: 0, 26: 1, 27: 2, 28: 3, 31: 4}
 # (step, step it needs): the row its arrow runs in
 CHANNEL = {(25, 19): -0.85}
 
