@@ -60,8 +60,8 @@ jobs:
     if: github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'work plan') || github.event.label.name == 'work plan'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Python libraries
@@ -131,7 +131,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.WORK_PLAN_TOKEN || github.token }}
         run: SCEPTRE_FORMAT_PYTHON="$(command -v python)" site/build.sh
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site/_site
   deploy:
@@ -142,4 +142,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
