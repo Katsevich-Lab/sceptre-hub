@@ -3,13 +3,14 @@
 
 Usage:
     python check_signatures.py [--group 1|2|all] [--module pysceptre]
-                               [--mirror mirror.json] [--label TEXT]
+                               [--mirror mirror.json] [--label TEXT] [--json PATH]
 
 pysceptre must be importable (installed, or its src/ folder on PYTHONPATH).
 The report lists, for each mirrored function in the chosen group: present,
 missing, argument mismatch or default mismatch, plus information lines for
 extra Python functions and parameters. Exit status is 1 if any function is
-missing or has an argument or default mismatch, 0 otherwise.
+missing or has an argument or default mismatch, 0 otherwise. --json also
+writes the report as JSON (see json_report()).
 
 Only the standard library is used.
 """
@@ -238,12 +239,64 @@ def function_in_group(fn, group):
     return group == "2" and any(str(p["group"]) == "2" for p in fn["python_parameters"])
 
 
+def json_report(header, summary_line, args, mirror, module, version, results, skipped, extra_functions,
+                present_never):
+    """The report as a JSON-ready dict.
+
+    `functions` has one entry per selected function, in mirror order:
+    `status` is "matching", "missing", "argument mismatch", "default mismatch"
+    or "not checked"; a function with both argument and default problems has
+    status "argument mismatch" and non-empty `default_problems`. `extras` are
+    public pysceptre functions not in the mirror; `present_not_ported` are
+    never-ported or deferred functions that pysceptre has anyway.
+    """
+    src = mirror["source"]
+    status = {"present": "matching"}
+    functions = []
+    for r in results:
+        fn = r["fn"]
+        functions.append({
+            "r_name": fn["r_name"], "python_name": fn["python_name"], "group": fn["group"],
+            "planned": fn.get("planned", "").startswith("new"),
+            "status": status.get(r["status"], r["status"]),
+            "argument_problems": r["arg_problems"], "default_problems": r["default_problems"], "info": r["info"],
+        })
+    for fn in skipped:
+        functions.append({
+            "r_name": fn["r_name"], "python_name": fn["python_name"], "group": fn["group"],
+            "planned": fn.get("planned", "").startswith("new"), "status": "not checked",
+            "mirror_status": fn["status"], "reason": fn.get("reason", ""),
+            "argument_problems": [], "default_problems": [], "info": [],
+        })
+    count = {s: sum(f["status"] == s for f in functions) for s in ("matching", "missing", "not checked")}
+    return {
+        "format": "pysceptre-signature-report/1",
+        "header": header,
+        "summary_line": summary_line,
+        "mirror": {"sceptre_version": src["version"], "snapshot": src["snapshot"],
+                   "planned_status": mirror["planned_source"]["status"]},
+        "group": args.group,
+        "module": {"name": args.module, "version": version or None, "label": args.label,
+                   "location": getattr(module, "__file__", None)},
+        "summary": {
+            "checked": len(results), "matching": count["matching"], "missing": count["missing"],
+            "argument_mismatch": sum(bool(r["arg_problems"]) for r in results),
+            "default_mismatch": sum(bool(r["default_problems"]) for r in results),
+            "not_checked": count["not checked"],
+        },
+        "functions": functions,
+        "extras": extra_functions,
+        "present_not_ported": [{"python_name": fn["python_name"], "status": fn["status"]} for fn in present_never],
+    }
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--group", choices=["1", "2", "all"], default="1")
     parser.add_argument("--module", default="pysceptre")
     parser.add_argument("--mirror", default=str(HERE / "mirror.json"))
     parser.add_argument("--label", default=None, help="text describing the checked pysceptre, for the report header")
+    parser.add_argument("--json", default=None, metavar="PATH", help="also write the report as JSON to PATH")
     args = parser.parse_args(argv)
 
     mirror = json.loads(Path(args.mirror).read_text())
@@ -275,6 +328,7 @@ def main(argv=None):
     out.append(f"module: {args.module}"
                + (f" {version}" if version and version != "unknown" else "")
                + (f" ({args.label})" if args.label else ""))
+    header = list(out)
     out.append("")
     out.append(
         f"summary: {len(results)} functions checked: {len(present)} present and matching, "
@@ -321,6 +375,10 @@ def main(argv=None):
         out.append(f"  {fn['python_name']} exists although it is marked {fn['status']}")
 
     print("\n".join(out))
+    if args.json:
+        report = json_report(header, out[len(header) + 1], args, mirror, module, version, results, skipped,
+                             extra_functions, present_never)
+        Path(args.json).write_text(json.dumps(report, indent=2) + "\n")
     failed = bool(missing or arg_bad or default_bad)
     return 1 if failed else 0
 

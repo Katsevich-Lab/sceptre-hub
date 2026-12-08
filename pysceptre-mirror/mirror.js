@@ -1,6 +1,6 @@
 // Shows the mirror list (window.MIRROR, written by build_page_data.py) on overview.qmd.
 {
-const M = window.MIRROR.mirror, R = window.MIRROR.report, C = window.MIRROR.checked;
+const M = window.MIRROR.mirror, R = window.MIRROR.report, C = window.MIRROR.checked, REF = window.MIRROR.reference;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const anchor = n => "fn-" + n.replace(/[^A-Za-z0-9]+/g, "-");
@@ -27,6 +27,21 @@ const isOpen = f => callsFor(f).length > 0;
 const isNew = f => (f.planned || "").startsWith("new");
 const checkText = f => f.check ? f.check.status.map(s => CHECK[s] || s).join(", ") : "not checked";
 const checkClass = f => f.check ? (CHECK_CLASS[f.check.status[0]] || "") : "";
+
+// recorded sceptre cases that call each function, and agreement of results with R
+const HUB = "https://github.com/Katsevich-Lab/sceptre-hub/blob/main/reference-results/";
+const cov = f => REF ? REF.functions[f.r_name] || {cases: [], agreement: null} : null;
+const nCases = f => cov(f) ? cov(f).cases.length : 0;
+const casesText = n => n === 1 ? "1 case" : `${n} cases`;
+const agreeText = a => !a ? "not run yet" : a.summary || a.status;
+const agreeClass = a => !a ? "" : a.status === "agree" ? "ck-match" : a.status === "differ" ? "ck-differ" : "";
+function casesBlock(f) {
+  const c = cov(f); if (!c) return "";
+  const list = c.cases.map(n => REF.files[n] ? `<a href="${esc(HUB + REF.files[n])}"><code>${esc(n)}</code></a>` : `<code>${esc(n)}</code>`).join("");
+  return `<h4>Recorded cases: ${c.cases.length ? casesText(c.cases.length) : "none"}</h4>
+    ${c.cases.length ? `<div class="mirror-cases">${list}</div>` : `<p class="mirror-cases-none">No recorded sceptre ${esc(REF.sceptre_version || "")} case calls it.</p>`}
+    ${c.cases.length ? `<p class="mirror-agree">Results against R: <span class="${agreeClass(c.agreement)}">${esc(agreeText(c.agreement))}</span></p>` : ""}`;
+}
 
 // Python and R values as code
 const pyVal = v => v === null ? "None" : v === true ? "True" : v === false ? "False" : typeof v === "string" ? JSON.stringify(v) : String(v);
@@ -86,6 +101,7 @@ function entry(f) {
   }
   const badges = [statusBadge(f), `<span class="badge text-bg-light border">Group ${f.group}</span>`];
   if (isOpen(f)) badges.push(`<span class="badge st-open">Open call</span>`);
+  if (REF) badges.push(`<span class="badge cov${nCases(f) ? "" : " none"}" title="Recorded sceptre cases that call it">${esc(casesText(nCases(f)))}</span>`);
   const target = f.status === "never" ? "not ported" : f.status === "deferred" ? "deferred" : f.python_name;
   return `<details class="mirror-fn" id="${anchor(f.r_name)}">
     <summary>
@@ -101,6 +117,7 @@ function entry(f) {
       ${notes.join("")}
       ${argTable(f)}
       ${check}
+      ${casesBlock(f)}
     </div></details>`;
 }
 
@@ -108,16 +125,18 @@ function entry(f) {
 const g1 = F.filter(f => f.group === 1), g2 = F.filter(f => f.group === 2);
 const ported = F.filter(f => f.status === "port" || f.status === "counterpart").length;
 const matching = g1.filter(f => f.check?.status.includes("matching")).length;
+const exercised = F.filter(f => (f.status === "port" || f.status === "counterpart") && nCases(f) > 0).length;
 $("mirror-figs").innerHTML = [
   [`${ported} of ${F.length}`, "sceptre functions pysceptre will have"],
   [g1.length, "can be ported now (group 1)"],
   [`${matching} of ${g1.length}`, "of those match in " + C.name],
+  ...(REF ? [[`${exercised} of ${ported}`, `functions exercised by recorded cases (${REF.n_cases} cases)`]] : []),
   [M.open_judgment_calls.length, "open judgment calls", "open"]
 ].map(([b, s, c]) => `<div class="fig ${c || ""}"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
 
 const tile = f => `<a class="tile st-${f.status}" href="#${anchor(f.r_name)}" data-go="${anchor(f.r_name)}">
   <code>${esc(f.r_name)}</code>${isOpen(f) ? `<span class="dot" title="Open call"></span>` : ""}
-  <small class="${f.group === 1 ? checkClass(f) : ""}">${f.group === 1 ? esc(checkText(f)) : esc(STATUS[f.status].toLowerCase())}</small></a>`;
+  <small class="${f.group === 1 ? checkClass(f) : ""}">${f.group === 1 ? esc(checkText(f)) : esc(STATUS[f.status].toLowerCase())}</small>${REF && nCases(f) ? `<small class="cov">${esc(casesText(nCases(f)))}</small>` : ""}</a>`;
 const group = (g, list) => {
   const cats = CATS.map(([c]) => c).filter(c => list.some(f => f.cat === c));
   return `<section class="grp grp${g}"><h3>Group ${g} <span>${esc(g === "1" ? "now" : "after the R update")}</span></h3>
@@ -125,7 +144,8 @@ const group = (g, list) => {
 };
 $("mirror-map").innerHTML = group("1", g1) + group("2", g2);
 $("mirror-legend").innerHTML = Object.entries(STATUS).map(([k, v]) => `<span><i class="sw st-${k}"></i>${esc(v)}</span>`).join("") +
-  `<span><i class="dot"></i>Open call</span><span>Small text: what the check found in ${esc(C.name)}</span>`;
+  `<span><i class="dot"></i>Open call</span><span>Small text: what the check found in ${esc(C.name)}</span>` +
+  (REF ? `<span>Cases: recorded sceptre ${esc(REF.sceptre_version || "")} cases that call the function</span>` : "");
 
 // filters and the list
 const state = {q: "", group: "all", status: "all", open: false};

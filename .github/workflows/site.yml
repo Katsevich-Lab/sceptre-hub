@@ -28,6 +28,8 @@ on:
       - "sceptre-analysis-format/overview.qmd"
       - "sceptre-analysis-format/analysis_overview.py"
       - "pysceptre-mirror/**"
+      # the mirror page counts the recorded cases that call each function
+      - "reference-results/**"
       - ".github/workflows/site.yml"
   workflow_run:
     workflows: ["Perturb-seq data file format", "sceptre analysis format"]

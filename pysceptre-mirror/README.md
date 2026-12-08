@@ -26,12 +26,11 @@ information only.
 | --- | --- |
 | `mirror.json` | The mirror list. Generated; do not edit by hand. |
 | `exceptions.json` | Hand-written decisions: groups, exceptions, counterparts, judgment calls, and the planned R changes. |
-| `build_mirror.R` | Builds `mirror.json` from the API snapshot and `exceptions.json`. |
-| `api-snapshot-0.99.1.R` | The sceptre 0.99.1 API snapshot: exports, formals with deparsed defaults, S4 methods. |
-| `check_signatures.py` | Compares pysceptre's signatures with `mirror.json`. Standard library only. |
+| `build_mirror.R` | Builds `mirror.json` from the API snapshot and `exceptions.json`. The snapshot is the `api` case of the reference results, `../reference-results/api/api.json`: exports, formals with deparsed defaults, S4 methods. |
+| `check_signatures.py` | Compares pysceptre's signatures with `mirror.json` and prints a report; `--json` also writes it as JSON. Standard library only. |
 | `report-v0.6.0.txt` | The group-1 report for pysceptre v0.6.0. |
 | `overview.qmd`, `mirror.js`, `mirror.css` | The site's page for browsing the list. |
-| `build_page_data.py` | Writes `mirror-data.js`, the page's data, from `mirror.json` and the report. `site/build.sh` runs it; the file is not committed. |
+| `build_page_data.py` | Writes `mirror-data.js`, the page's data, from `mirror.json`, a report (text or JSON) and the reference results' manifest. `site/build.sh` runs it; the file is not committed. |
 | `preview.py` | Shows the page for your own pysceptre: checks it, renders the page and opens it. |
 
 In `mirror.json`, each function has `r_arguments` (every R argument with its R
@@ -136,7 +135,29 @@ PYTHONPATH=/path/to/pysceptre/src python check_signatures.py --group all --label
 
 Options: `--group 1|2|all` (default 1), `--module` (default `pysceptre`),
 `--mirror` (default `mirror.json` next to the script), `--label` (text for the
-report header).
+report header), `--json PATH` (also write the report as JSON).
+
+The JSON report has `header` (the text report's header lines),
+`summary_line`, `summary` (counts: `checked`, `matching`, `missing`,
+`argument_mismatch`, `default_mismatch`, `not_checked`), `mirror`, `group`,
+`module` (`name`, `version`, `label`, `location`), `functions`, `extras` (public
+pysceptre functions not in the mirror) and `present_not_ported`. Each entry of
+`functions` has `r_name`, `python_name`, `group`, `planned`, `status`
+(`matching`, `missing`, `argument mismatch`, `default mismatch` or `not
+checked`), `argument_problems`, `default_problems` and `info`; a function with
+both kinds of problem has status `argument mismatch`. Not-checked functions
+also have `mirror_status` and `reason`.
+
+## Recorded cases on the page
+
+`build_page_data.py` reads the manifest of the reference results
+(`--reference`, by default `../reference-results`) and counts, for each
+function, the recorded sceptre cases that call it, directly
+(`functions_called`) or as a getter (`getters_called`). The page shows the
+count on each function, lists the cases in its entry, and has a figure for the
+functions with at least one case. Each function's data also has an
+`agreement` entry for the comparison of pysceptre's results with R's; it is
+null until that comparison runs, and the page says "not run yet".
 
 ## Seeing the page for your pysceptre
 
@@ -151,16 +172,18 @@ editable install in a virtual environment:
 
 After a change, run it again and reload the page. The page says which branch
 and commit it checked and whether there were uncommitted changes. It is written
-to `_preview/` here, which is not committed. Options: `--group 1|2|all`,
+to `_preview/` here, which is not committed. The page also shows the recorded
+cases from `../reference-results`. Options: `--group 1|2|all`,
 `--out DIR`, `--no-open`. Needs Quarto.
 
 ## Regenerating the list
 
-When the sceptre API snapshot changes, replace the snapshot and rebuild (R
-with `jsonlite`):
+When the sceptre API changes, re-record the reference results in sceptre
+(`Rscript tools/consistency/export.R`, which writes `reference-results/`
+including `api/api.json`; see `../reference-results/README.md`), then rebuild
+the list here (R with `jsonlite`):
 
 ```sh
-git -C /path/to/sceptre show origin/test/b1-frozen-behavior:tools/consistency/tests/_snaps/api/api.R > api-snapshot-0.99.1.R
 Rscript build_mirror.R
 ```
 

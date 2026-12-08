@@ -91,6 +91,14 @@
 .mirror-check li.info { color: #6c757d; }
 .mirror-fn .body h4:not(:first-child) { margin-top: 0.9rem; }
 .mirror-empty { color: #6c757d; padding: 1rem 0; }
+.badge.cov { background: #fff; color: #495057; border: 1px solid #ced4da; font-weight: 500; }
+.badge.cov.none { color: #adb5bd; border-style: dashed; }
+.mirror-map .tile small.cov { color: #868e96; }
+.mirror-cases { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0 0 0.5rem; }
+.mirror-cases a { text-decoration: none; }
+.mirror-cases code { display: inline-block; font-size: 0.78rem; background: var(--mirror-soft); border: 1px solid #e9ecef; border-radius: 0.3rem; padding: 0.1rem 0.4rem; color: #212529; }
+.mirror-cases a:hover code { border-color: var(--st-port); }
+.mirror-cases-none, .mirror-agree { font-size: 0.88rem; color: #6c757d; margin: 0 0 0.6rem; }
 
 /* open calls */
 .mirror-calls { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.6rem; }

@@ -9,7 +9,8 @@ editable install in your virtual environment:
     /path/to/pysceptre/.venv/bin/python /path/to/sceptre-hub/pysceptre-mirror/preview.py
 
 It checks that pysceptre with check_signatures.py, writes the page's data from
-the report, renders the page with Quarto and opens it in your browser. After a
+the JSON report and the reference results' manifest (../reference-results),
+renders the page with Quarto and opens it in your browser. After a
 change to pysceptre, run it again and reload the page. The page says which
 branch and commit it checked, and whether there were uncommitted changes.
 
@@ -19,6 +20,7 @@ next to this script (not committed).
 
 import argparse
 import importlib.util
+import json
 import shutil
 import subprocess
 import sys
@@ -66,13 +68,14 @@ def main(argv=None):
 
     # 1 means something is missing or mismatched, which is what the page is for
     label = "local, " + describe(args.module)
+    report = out / "report.json"
+    report.unlink(missing_ok=True)
     check = subprocess.run([sys.executable, str(HERE / "check_signatures.py"), "--group", args.group,
-                            "--module", args.module, "--label", label], capture_output=True, text=True)
-    if check.returncode not in (0, 1) or not check.stdout:
+                            "--module", args.module, "--label", label, "--json", str(report)],
+                           capture_output=True, text=True)
+    if check.returncode not in (0, 1) or not report.exists():
         sys.stderr.write(check.stderr)
         raise SystemExit("check_signatures.py failed.")
-    report = out / "report.txt"
-    report.write_text(check.stdout)
 
     subprocess.run([sys.executable, str(HERE / "build_page_data.py"), "--report", str(report),
                     "--checked", "your pysceptre", "yours", "--out", str(out / "mirror-data.js")],
@@ -84,7 +87,7 @@ def main(argv=None):
         raise SystemExit("Quarto could not render the page.")
 
     page = out / "overview.html"
-    summary = next((line for line in check.stdout.splitlines() if line.startswith("summary:")), "")
+    summary = json.loads(report.read_text())["summary_line"]
     print(f"pysceptre {label}\n{summary}\npage: {page}")
     if not args.no_open:
         webbrowser.open(page.as_uri())

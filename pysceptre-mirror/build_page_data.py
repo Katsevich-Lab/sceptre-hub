@@ -1,9 +1,14 @@
 """Write mirror-data.js, the data of the site's mirror list page, from mirror.json and a check report.
 
-Usage: python3 build_page_data.py [--report report-v0.6.0.txt] [--checked NAME SHORT] [--out mirror-data.js]
+Usage: python3 build_page_data.py [--report report-v0.6.0.txt] [--reference DIR] [--checked NAME SHORT]
+                                  [--out mirror-data.js]
 
-The page names the checked pysceptre by its version in the report ("pysceptre
-v0.6.0", short "v0.6.0") unless --checked gives a name and a short form.
+The report is check_signatures.py's text output, or its --json output (a
+.json file). The page names the checked pysceptre by its version in the report
+("pysceptre v0.6.0", short "v0.6.0") unless --checked gives a name and a short
+form. From the reference results' manifest (--reference, by default
+../reference-results) it adds, per function, the recorded cases that call it
+and an `agreement` entry, null until results are compared with R.
 Standard library only. site/build.sh and preview.py run it; overview.qmd and
 mirror.js show the data.
 """
@@ -52,6 +57,55 @@ def parse_report(text):
     return header, results, extras
 
 
+def results_from_json(report):
+    """parse_report()'s (header, results, extras) from a JSON report of check_signatures.py."""
+    header = report["header"] + [report["summary_line"]]
+    results = {}
+    for fn in report["functions"]:
+        info = [f"info    : {p}" for p in fn["info"]]
+        args = [f"argument: {p}" for p in fn["argument_problems"]]
+        defaults = [f"default : {p}" for p in fn["default_problems"]]
+        status = fn["status"]
+        if status == "argument mismatch":
+            entry = {"status": [status], "details": args + info}
+            if defaults:
+                entry["status"].append("default mismatch")
+                entry["details"] += defaults
+        elif status == "default mismatch":
+            entry = {"status": [status], "details": defaults + info}
+        elif status == "not checked":
+            entry = {"status": [status], "details": []}
+        else:
+            entry = {"status": [status], "details": info}
+        results[fn["python_name"]] = entry
+    extras = report["extras"] + [f"{f['python_name']} exists although it is marked {f['status']}"
+                                 for f in report["present_not_ported"]]
+    return header, results, extras
+
+
+def read_report(path):
+    text = Path(path).read_text()
+    if Path(path).suffix == ".json":
+        return results_from_json(json.loads(text))
+    return parse_report(text)
+
+
+def coverage(mirror, folder):
+    """Per mirrored function (by R name), the recorded cases that call it; None without a manifest."""
+    manifest = Path(folder) / "manifest.json"
+    if not manifest.exists():
+        return None
+    data = json.loads(manifest.read_text())
+    cases = [c for c in data["cases"] if c["functions_called"] or c["getters_called"]]
+    functions = {}
+    for fn in mirror["functions"]:
+        name = fn["r_name"]
+        called = [c["case"] for c in cases if name in c["functions_called"] or name in c["getters_called"]]
+        functions[name] = {"cases": called, "agreement": None}
+    return {"format": data.get("format"), "sceptre_version": data.get("sceptre_version"),
+            "n_cases": len(cases), "files": {c["case"]: c.get("file") for c in cases}, "functions": functions}
+
+
 def checked_name(header):
     """The checked pysceptre's name and short form, from the version in the report's module line."""
     module = next((line for line in header if line.startswith("module:")), "")
@@ -63,18 +117,21 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mirror", default=str(HERE / "mirror.json"))
     parser.add_argument("--report", default=str(HERE / "report-v0.6.0.txt"))
+    parser.add_argument("--reference", default=str(HERE.parent / "reference-results"),
+                        help="folder of the reference results (default: ../reference-results)")
     parser.add_argument("--checked", nargs=2, metavar=("NAME", "SHORT"),
                         help='how the page names the checked pysceptre, for example "your pysceptre" "yours"')
     parser.add_argument("--out", default=str(HERE / "mirror-data.js"))
     args = parser.parse_args(argv)
 
     mirror = json.loads(Path(args.mirror).read_text())
-    header, results, extras = parse_report(Path(args.report).read_text())
+    header, results, extras = read_report(args.report)
     data = {
         "mirror": mirror,
         "report": {"header": header, "results": results, "extras": extras,
                    "file": Path(args.report).name},
         "checked": dict(zip(("name", "short"), args.checked or checked_name(header))),
+        "reference": coverage(mirror, args.reference),
     }
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     Path(args.out).write_text(f"window.MIRROR = {payload};\n")

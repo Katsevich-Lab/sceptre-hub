@@ -158,6 +158,12 @@ this folder's layout.
 
 ## Reading a case in Python
 
+`reference.py` here reads cases (`read_case`, `read_manifest`), turns their
+values into numpy, pandas and scipy objects and back (`decode`, `encode`),
+rebuilds the full state after a call (`state_after`), and compares two values
+with the rule sceptre's suite uses (`differences`). By hand, with the same
+libraries:
+
 ```python
 import json
 import numpy as np, pandas as pd, scipy.sparse as sp
