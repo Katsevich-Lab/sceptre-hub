@@ -2,7 +2,8 @@
 
 The files in this folder hold typed JSON values (see README.md). This module
 turns them into numpy, pandas and scipy objects and back, and compares two
-typed JSON trees with the rule sceptre's R side uses.
+typed JSON trees with the rule sceptre's R side uses, except that a missing
+number may be NaN or NA (see differences()).
 
     import reference as ref
     case = ref.read_case("workflow/workflow_low_nt_perm.json")
@@ -487,7 +488,9 @@ def _identical(a, b):
     return type(a) is type(b) and a == b
 
 
-def _special(e):
+def _special(e, nan_is_na):
+    if nan_is_na and (e is None or e in ("NA", "NaN")):
+        return "missing"
     if isinstance(e, str):
         return e
     if e is None:
@@ -495,14 +498,14 @@ def _special(e):
     return "finite"
 
 
-def _double_differences(actual, expected, tolerance, path):
+def _double_differences(actual, expected, tolerance, path, nan_is_na):
     actual = actual if isinstance(actual, list) else ([] if actual is None else [actual])
     expected = expected if isinstance(expected, list) else ([] if expected is None else [expected])
     if len(actual) != len(expected):
         return [f"{path}: length differs"]
-    if [_special(e) for e in actual] != [_special(e) for e in expected]:
+    if [_special(e, nan_is_na) for e in actual] != [_special(e, nan_is_na) for e in expected]:
         return [f"{path}: NA/NaN/Inf pattern differs"]
-    finite = [_special(e) == "finite" for e in expected]
+    finite = [_special(e, nan_is_na) == "finite" for e in expected]
     a = np.array([float(e) for e, f in zip(actual, finite) if f], dtype=np.float64)
     e = np.array([float(x) for x, f in zip(expected, finite) if f], dtype=np.float64)
     gap = np.abs(a - e)
@@ -516,24 +519,28 @@ def _double_differences(actual, expected, tolerance, path):
     return [f"{path}: {int(bad.sum())} value(s) differ (worst: actual {a[worst]:.17g}, expected {e[worst]:.17g})"]
 
 
-def differences(actual, expected, tolerance, path="case"):
+def differences(actual, expected, tolerance, path="case", nan_is_na=True):
     """Differences between two typed JSON trees, as readable paths (empty if they agree).
 
-    A `double` vector agrees when its NA/NaN/Inf positions match and every
+    A `double` vector agrees when its missing and Inf positions match and every
     finite element has |actual - expected| <= tolerance * |expected| (an
     expected exact 0 allows |actual| <= 1e-12, unless tolerance is 0).
     Everything else (types, names and their order, dims, lengths, strings,
     other numbers) must be identical. This is reference_differences() in
-    sceptre's tools/consistency/export.R.
+    sceptre's tools/consistency/export.R, with one exception: in a `double`
+    vector, NA and NaN are both a missing number and match each other, because
+    Python marks a missing number with NaN where R uses NA. Missing values of
+    other types (null) must still be missing on both sides. nan_is_na=False
+    keeps them apart, as the R side does.
     """
     if _is_double(expected) and _is_double(actual):
         keys = list(actual) + [k for k in expected if k not in actual]
         out = []
         for k in keys:
             if k != "values":
-                out += differences(actual.get(k), expected.get(k), tolerance, f"{path}${k}")
+                out += differences(actual.get(k), expected.get(k), tolerance, f"{path}${k}", nan_is_na)
         return out + _double_differences(actual.get("values"), expected.get("values"), tolerance,
-                                         f"{path}$values")
+                                         f"{path}$values", nan_is_na)
     if isinstance(expected, (dict, list)) and isinstance(actual, (dict, list)):
         if _names(actual) != _names(expected):
             return [f"{path}: names differ"]
@@ -542,9 +549,9 @@ def differences(actual, expected, tolerance, path="case"):
         out = []
         if isinstance(expected, dict):
             for k in expected:
-                out += differences(actual[k], expected[k], tolerance, f"{path}${k}")
+                out += differences(actual[k], expected[k], tolerance, f"{path}${k}", nan_is_na)
         else:
             for k, (a, e) in enumerate(zip(actual, expected), start=1):
-                out += differences(a, e, tolerance, f"{path}[[{k}]]")
+                out += differences(a, e, tolerance, f"{path}[[{k}]]", nan_is_na)
         return out
     return [] if _identical(actual, expected) else [f"{path}: value differs"]

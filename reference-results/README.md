@@ -161,8 +161,10 @@ this folder's layout.
 `reference.py` here reads cases (`read_case`, `read_manifest`), turns their
 values into numpy, pandas and scipy objects and back (`decode`, `encode`),
 rebuilds the full state after a call (`state_after`), and compares two values
-with the rule sceptre's suite uses (`differences`). By hand, with the same
-libraries:
+with the rule sceptre's suite uses (`differences`). One exception: in `double`
+vectors, `NA` and `NaN` both count as a missing number and match each other,
+since Python marks a missing number with NaN; `nan_is_na=False` keeps them
+apart. By hand, with the same libraries:
 
 ```python
 import json

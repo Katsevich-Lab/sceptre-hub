@@ -99,7 +99,14 @@ def test_expected_zero():
 
 def test_missing_value_patterns():
     assert ref.differences(dbl("NA", 1), dbl("NA", 1 + 1e-10), 1e-8) == []
-    assert ref.differences(dbl("NaN", 1), dbl("NA", 1), 1e-8) == ["case$values: NA/NaN/Inf pattern differs"]
+    # a missing number may be NaN in Python and NA in R; nan_is_na=False is R's rule
+    assert ref.differences(dbl("NaN", 1), dbl("NA", 1), 1e-8) == []
+    assert ref.differences({"x": [dbl("NaN")]}, {"x": [dbl("NA")]}, 1e-8) == []
+    assert ref.differences(dbl("NaN", 1), dbl("NA", 1), 1e-8, nan_is_na=False) == ["case$values: NA/NaN/Inf pattern differs"]
+    assert ref.differences(dbl("NaN", 1), dbl(0, 1), 1e-8) == ["case$values: NA/NaN/Inf pattern differs"]
+    assert ref.differences(dbl("NaN"), dbl("Inf"), 1e-8) == ["case$values: NA/NaN/Inf pattern differs"]
+    assert ref.differences({"type": "integer", "values": [None]}, {"type": "integer", "values": [0]}, 0) \
+        == ["case$values[[1]]: value differs"]
     assert ref.differences(dbl(1, 2), dbl("Inf", 2), 1e-8) == ["case$values: NA/NaN/Inf pattern differs"]
     assert ref.differences(dbl(1, 2), dbl(1, 2, 3), 1e-8) == ["case$values: length differs"]
 
