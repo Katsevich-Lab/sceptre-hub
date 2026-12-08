@@ -1,0 +1,640 @@
+{
+  "format": "sceptre-reference/2",
+  "case": "import_matrix_vector",
+  "group": "import",
+  "description": "import_data() with a vector_id column (guides summed)",
+  "sceptre_version": "0.99.1",
+  "sceptre_commit": "20c33349c2c5a0df66589e37f67238e67c53bcb0",
+  "seed": {
+    "kind": ["Mersenne-Twister", "Inversion", "Rejection"],
+    "seed": 271828
+  },
+  "rng": {
+    "uses_random_draws": false,
+    "uses_cpp_mt19937": false,
+    "uses_r_with_seed_4": false,
+    "r_state_changed": false,
+    "sources": []
+  },
+  "inputs": {
+    "import_data.response_matrix": {
+      "type": "matrix",
+      "class": ["matrix", "array"],
+      "dim": [2, 3],
+      "rownames": ["r-z", "r-a"],
+      "colnames": ["c-z", "c-a", "c-m"],
+      "i": [0, 1, 0, 1, 0, 1],
+      "j": [0, 0, 1, 1, 2, 2],
+      "x": {
+        "type": "double",
+        "values": [1, 2, 3, 4, 5, 6]
+      }
+    },
+    "import_data.grna_matrix": {
+      "type": "matrix",
+      "class": ["dgTMatrix"],
+      "dim": [4, 3],
+      "rownames": ["g1", "g2", "g3", "g4"],
+      "colnames": ["c-z", "c-a", "c-m"],
+      "i": [0, 0, 1, 2, 3, 1, 3],
+      "j": [0, 0, 1, 2, 0, 0, 2],
+      "x": {
+        "type": "double",
+        "values": [0.25, 0.75, 0, 1.5, 2, 3, 0.5]
+      }
+    },
+    "import_data.grna_target_data_frame": {
+      "type": "table",
+      "class": ["data.frame"],
+      "names": ["grna_id", "grna_target", "vector_id"],
+      "row_names": {
+        "type": "integer",
+        "values": [1, 2, 3, 4, 5]
+      },
+      "columns": {
+        "grna_id": {
+          "type": "character",
+          "values": ["g3", "g1", "g1", "g2", "g4"]
+        },
+        "grna_target": {
+          "type": "character",
+          "values": ["targetZ", "targetA", "targetA", "targetA", "targetZ"]
+        },
+        "vector_id": {
+          "type": "character",
+          "values": ["vZ", "vA", "vA", "vA", "vZ"]
+        }
+      }
+    }
+  },
+  "calls": [
+    {
+      "index": 1,
+      "function": "import_data",
+      "args": {
+        "response_matrix": {
+          "type": "input",
+          "name": "import_data.response_matrix"
+        },
+        "grna_matrix": {
+          "type": "input",
+          "name": "import_data.grna_matrix"
+        },
+        "grna_target_data_frame": {
+          "type": "input",
+          "name": "import_data.grna_target_data_frame"
+        },
+        "moi": {
+          "type": "character",
+          "values": ["high"]
+        }
+      },
+      "defaults_used": ["extra_covariates", "response_names", "use_ondisc", "directory_to_write"],
+      "warnings": [],
+      "error": null,
+      "result": {
+        "type": "sceptre_object",
+        "call": 1
+      },
+      "rng": {
+        "sources": {},
+        "r_state_changed": false
+      },
+      "state_after": {
+        "changes_from": null,
+        "tables": {
+          "cell_covariates": {
+            "type": "table",
+            "class": ["data.frame"],
+            "names": ["response_n_nonzero", "response_n_umis", "grna_n_nonzero", "grna_n_umis"],
+            "row_names": {
+              "type": "character",
+              "values": ["c-z", "c-a", "c-m"]
+            },
+            "columns": {
+              "response_n_nonzero": {
+                "type": "integer",
+                "values": [2, 2, 2]
+              },
+              "response_n_umis": {
+                "type": "double",
+                "values": [3, 7, 11]
+              },
+              "grna_n_nonzero": {
+                "type": "integer",
+                "values": [2, 0, 1]
+              },
+              "grna_n_umis": {
+                "type": "double",
+                "values": [7, 0, 2]
+              }
+            }
+          }
+        },
+        "internal": {
+          "cells_in_use": {
+            "type": "integer",
+            "values": []
+          },
+          "cell_removal_metrics": {
+            "type": "integer",
+            "values": []
+          },
+          "grna_assignments": [],
+          "grnas_per_cell": {
+            "type": "integer",
+            "values": []
+          },
+          "cells_w_zero_or_twoplus_grnas": {
+            "type": "integer",
+            "values": []
+          },
+          "M_matrix": {
+            "type": "double",
+            "values": [],
+            "dim": [0, 0]
+          },
+          "n_nonzero_tot_vector": {
+            "type": "integer",
+            "values": []
+          },
+          "negative_control_pairs": {
+            "type": "table",
+            "class": {
+              "type": "character",
+              "values": ["data.frame"],
+              "attributes": {
+                "package": {
+                  "type": "character",
+                  "values": ["methods"]
+                }
+              }
+            },
+            "names": [],
+            "row_names": {
+              "type": "integer",
+              "values": []
+            },
+            "columns": {}
+          },
+          "n_ok_discovery_pairs": {
+            "type": "integer",
+            "values": []
+          },
+          "n_ok_positive_control_pairs": {
+            "type": "integer",
+            "values": []
+          },
+          "calibration_group_size": {
+            "type": "integer",
+            "values": []
+          },
+          "n_calibration_pairs": {
+            "type": "integer",
+            "values": []
+          },
+          "B1": {
+            "type": "integer",
+            "values": []
+          },
+          "B2": {
+            "type": "integer",
+            "values": []
+          },
+          "B3": {
+            "type": "integer",
+            "values": []
+          },
+          "side_code": {
+            "type": "integer",
+            "values": []
+          },
+          "formula_object": {
+            "type": "character",
+            "values": ["new(\"formula\", .S3Class = \"formula\", structure(list(), class = \"formula\", .Environment = <environment>))"]
+          },
+          "control_group_complement": {
+            "type": "logical",
+            "values": []
+          },
+          "run_permutations": {
+            "type": "logical",
+            "values": []
+          },
+          "grna_integration_strategy": {
+            "type": "character",
+            "values": []
+          },
+          "resampling_approximation": {
+            "type": "character",
+            "values": []
+          },
+          "multiple_testing_method": {
+            "type": "character",
+            "values": []
+          },
+          "multiple_testing_alpha": {
+            "type": "double",
+            "values": []
+          },
+          "grna_assignment_method": {
+            "type": "character",
+            "values": []
+          },
+          "grna_assignment_hyperparameters": [],
+          "cellwise_qc_thresholds": [],
+          "mean_cells_per_grna": {
+            "type": "double",
+            "values": []
+          },
+          "functs_called": {
+            "type": "logical",
+            "values": [true, false, false, false, false, false, false],
+            "names": ["import_data", "set_analysis_parameters", "assign_grnas", "run_qc", "run_calibration_check", "run_power_check", "run_discovery_analysis"]
+          },
+          "last_function_called": {
+            "type": "character",
+            "values": ["import_data"]
+          },
+          "response_precomputations": [],
+          "tables": {
+            "discovery_pairs_with_info": {
+              "type": "table",
+              "class": {
+                "type": "character",
+                "values": ["data.frame"],
+                "attributes": {
+                  "package": {
+                    "type": "character",
+                    "values": ["methods"]
+                  }
+                }
+              },
+              "names": [],
+              "row_names": {
+                "type": "integer",
+                "values": []
+              },
+              "columns": {}
+            },
+            "positive_control_pairs_with_info": {
+              "type": "table",
+              "class": {
+                "type": "character",
+                "values": ["data.frame"],
+                "attributes": {
+                  "package": {
+                    "type": "character",
+                    "values": ["methods"]
+                  }
+                }
+              },
+              "names": [],
+              "row_names": {
+                "type": "integer",
+                "values": []
+              },
+              "columns": {}
+            }
+          }
+        },
+        "import": {
+          "response_matrix": {
+            "class": {
+              "type": "character",
+              "values": ["dgRMatrix"],
+              "attributes": {
+                "package": {
+                  "type": "character",
+                  "values": ["Matrix"]
+                }
+              }
+            },
+            "dim": {
+              "type": "integer",
+              "values": [2, 3]
+            },
+            "dimnames": [
+              {
+                "type": "character",
+                "values": ["r-z", "r-a"]
+              },
+              {
+                "type": "character",
+                "values": ["c-z", "c-a", "c-m"]
+              }
+            ]
+          },
+          "grna_matrix": {
+            "class": {
+              "type": "character",
+              "values": ["dgRMatrix"],
+              "attributes": {
+                "package": {
+                  "type": "character",
+                  "values": ["Matrix"]
+                }
+              }
+            },
+            "dim": {
+              "type": "integer",
+              "values": [2, 3]
+            },
+            "dimnames": [
+              {
+                "type": "character",
+                "values": ["vZ", "vA"]
+              },
+              {
+                "type": "character",
+                "values": ["c-z", "c-a", "c-m"]
+              }
+            ]
+          },
+          "tables": {
+            "response_matrix": {
+              "type": "table",
+              "class": ["data.frame"],
+              "names": ["row", "col", "value"],
+              "row_names": {
+                "type": "integer",
+                "values": [1, 2, 3, 4, 5, 6]
+              },
+              "columns": {
+                "row": {
+                  "type": "integer",
+                  "values": [1, 2, 1, 2, 1, 2]
+                },
+                "col": {
+                  "type": "integer",
+                  "values": [1, 1, 2, 2, 3, 3]
+                },
+                "value": {
+                  "type": "double",
+                  "values": [1, 2, 3, 4, 5, 6]
+                }
+              }
+            },
+            "grna_matrix": {
+              "type": "table",
+              "class": ["data.frame"],
+              "names": ["row", "col", "value"],
+              "row_names": {
+                "type": "integer",
+                "values": [1, 2, 3]
+              },
+              "columns": {
+                "row": {
+                  "type": "integer",
+                  "values": [1, 2, 1]
+                },
+                "col": {
+                  "type": "integer",
+                  "values": [1, 1, 3]
+                },
+                "value": {
+                  "type": "double",
+                  "values": [2, 5, 2]
+                }
+              }
+            },
+            "cell_covariates": {
+              "type": "table",
+              "class": ["data.frame"],
+              "names": ["response_n_nonzero", "response_n_umis", "grna_n_nonzero", "grna_n_umis"],
+              "row_names": {
+                "type": "character",
+                "values": ["c-z", "c-a", "c-m"]
+              },
+              "columns": {
+                "response_n_nonzero": {
+                  "type": "integer",
+                  "values": [2, 2, 2]
+                },
+                "response_n_umis": {
+                  "type": "double",
+                  "values": [3, 7, 11]
+                },
+                "grna_n_nonzero": {
+                  "type": "integer",
+                  "values": [2, 0, 1]
+                },
+                "grna_n_umis": {
+                  "type": "double",
+                  "values": [7, 0, 2]
+                }
+              }
+            }
+          },
+          "internal": {
+            "covariate_names": {
+              "type": "character",
+              "values": ["grna_n_nonzero", "grna_n_umis", "response_n_nonzero", "response_n_umis"]
+            },
+            "low_moi": {
+              "type": "logical",
+              "values": [false]
+            },
+            "tables": {
+              "grna_target_data_frame": {
+                "type": "table",
+                "class": ["data.frame"],
+                "names": ["grna_target", "grna_id"],
+                "row_names": {
+                  "type": "integer",
+                  "values": [1, 2]
+                },
+                "columns": {
+                  "grna_target": {
+                    "type": "character",
+                    "values": ["targetZ", "targetA"]
+                  },
+                  "grna_id": {
+                    "type": "character",
+                    "values": ["vZ", "vA"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "removed": []
+      }
+    }
+  ],
+  "getters_called": ["get_cell_covariates", "get_grna_matrix", "get_response_matrix"],
+  "observation": {
+    "value": {
+      "response_matrix": {
+        "class": {
+          "type": "character",
+          "values": ["dgRMatrix"],
+          "attributes": {
+            "package": {
+              "type": "character",
+              "values": ["Matrix"]
+            }
+          }
+        },
+        "dim": {
+          "type": "integer",
+          "values": [2, 3]
+        },
+        "dimnames": [
+          {
+            "type": "character",
+            "values": ["r-z", "r-a"]
+          },
+          {
+            "type": "character",
+            "values": ["c-z", "c-a", "c-m"]
+          }
+        ]
+      },
+      "grna_matrix": {
+        "class": {
+          "type": "character",
+          "values": ["dgRMatrix"],
+          "attributes": {
+            "package": {
+              "type": "character",
+              "values": ["Matrix"]
+            }
+          }
+        },
+        "dim": {
+          "type": "integer",
+          "values": [2, 3]
+        },
+        "dimnames": [
+          {
+            "type": "character",
+            "values": ["vZ", "vA"]
+          },
+          {
+            "type": "character",
+            "values": ["c-z", "c-a", "c-m"]
+          }
+        ]
+      },
+      "tables": {
+        "response_matrix": {
+          "type": "table",
+          "class": ["data.frame"],
+          "names": ["row", "col", "value"],
+          "row_names": {
+            "type": "integer",
+            "values": [1, 2, 3, 4, 5, 6]
+          },
+          "columns": {
+            "row": {
+              "type": "integer",
+              "values": [1, 2, 1, 2, 1, 2]
+            },
+            "col": {
+              "type": "integer",
+              "values": [1, 1, 2, 2, 3, 3]
+            },
+            "value": {
+              "type": "double",
+              "values": [1, 2, 3, 4, 5, 6]
+            }
+          }
+        },
+        "grna_matrix": {
+          "type": "table",
+          "class": ["data.frame"],
+          "names": ["row", "col", "value"],
+          "row_names": {
+            "type": "integer",
+            "values": [1, 2, 3]
+          },
+          "columns": {
+            "row": {
+              "type": "integer",
+              "values": [1, 2, 1]
+            },
+            "col": {
+              "type": "integer",
+              "values": [1, 1, 3]
+            },
+            "value": {
+              "type": "double",
+              "values": [2, 5, 2]
+            }
+          }
+        },
+        "cell_covariates": {
+          "type": "table",
+          "class": ["data.frame"],
+          "names": ["response_n_nonzero", "response_n_umis", "grna_n_nonzero", "grna_n_umis"],
+          "row_names": {
+            "type": "character",
+            "values": ["c-z", "c-a", "c-m"]
+          },
+          "columns": {
+            "response_n_nonzero": {
+              "type": "integer",
+              "values": [2, 2, 2]
+            },
+            "response_n_umis": {
+              "type": "double",
+              "values": [3, 7, 11]
+            },
+            "grna_n_nonzero": {
+              "type": "integer",
+              "values": [2, 0, 1]
+            },
+            "grna_n_umis": {
+              "type": "double",
+              "values": [7, 0, 2]
+            }
+          }
+        }
+      }
+    },
+    "warnings": {
+      "type": "character",
+      "values": []
+    },
+    "error": null,
+    "rng_after": {
+      "type": "integer",
+      "values": [10403, 624, -957052944, 1151863601, -1907133634, -1460965721, -1479731524, -534855539, -923510294, -1373183389, 1359302728, 1989996969, -442754730, -459298849, -683753324, 1302051461, -927851134, -542950629, -1697533024, 1403778849, -1285385618, 969725975, -2011613844, 2035434365, -1748343782, 943815379, -629206536, 2107833241, -572309882, 2007752527, 1850201412, -895599755, -2060481102, -1627881077, 1830734672, -1119101167, 1327922590, -741237369, -513671140, 1972863597, 1583348298, 1826303811, 2083405736, 166494601, 1988145078, 498004671, -1708452364, -1164838811, -924448286, -1734843397, 1394003712, -2134457599, -99470130, 1645264631, 538080972, 362642781, -875029382, 1375403955, 1689114968, 1285063545, -1740149530, -23076305, -424443228, 1577447765, -1990684142, 225043051, 11845296, 2098963185, 962115582, 627129447, 458594684, -707578803, 672516778, -9966557, -1185358072, -830078615, 818574870, -801788513, 577510228, 692659781, -322296254, 135527643, 2025036384, 1628012257, -1360197842, 609883607, -988387284, 1583851325, -2084829990, 245953683, 1179275448, 1616116569, 1650248518, 1172788495, 245358596, -1268082891, 2050868850, -855788725, -1131519472, -1693493551, 1233265246, -1689105593, -637541668, 1934218797, -399652086, 184883459, 777858664, 174158153, -1273926538, -2132027265, 257544372, -1422310363, 1232499362, 1246627259, 2088768960, 1231825601, 1955269006, 1818287287, -1854076532, -467091171, -2020729542, -511485581, -1691584488, -53648583, 1102797222, -2143668241, -614142620, -1119605483, 855059154, -2014579669, -947669648, 706673329, 1211808958, -1889744345, 1303960636, 2087938061, -322962582, 1357559267, 1829973448, 2138493225, -336751914, -1870040225, 743192084, -1915071995, 192258, 394165915, -1152106208, -1964587359, -1182516242, -2116217961, 1268669164, -212284675, 728130970, 1505898067, -349417608, -503530727, -2013587450, -1135572273, 1851435716, -1542802699, -1701003470, -2073254645, 879540432, 960663185, -904231138, -1221019385, 1389921692, -607655443, 266623946, -1370438973, 1934810408, 1807622409, 267839798, 1002864191, 1889225588, 1520717797, 1032297314, -1008900229, 2114460800, 1920029313, -1200578994, 143047287, 1708285004, -1804614435, 1331486202, 580743987, 706860760, 1272578809, -759953818, -454931025, 349771812, -801756971, -1538882670, -1531460117, 35744816, -747498895, 800686462, 614340583, 1907810044, 935287757, -1213010902, 477052835, -1426834296, -1993383703, -1547341930, -1688536801, -6352684, -686867003, 991721410, 1067630683, -109860896, 1224986209, 2011705518, 1429847, -26145364, -1947881795, 1602848346, 55388179, -1209725384, -228771111, 192816326, -1062764401, 1211643268, -448885067, 1326217202, 1728403147, 460967824, -5929391, -1515213858, 1162143431, -559159204, -221135443, -700207990, -1333908349, -372290584, 230854857, 1995515382, -1543576577, 682591796, 76749733, 1037665314, 386304315, 1315889984, 1402354241, -897387762, -1002285001, -539857140, 1513261213, 1409572538, -553038605, 1615721880, 159277753, 1743876902, -229104785, -1378876700, -1029970795, -1509516206, -443721813, 1464722160, -1059788239, 613746238, -488299097, 2047844796, 729223053, -374432534, -1682601629, 1908149064, -1418743639, -1525543850, 644497119, 1730456468, 547875205, -1764310910, 1916846619, -1982738784, -752839135, 1322837358, 214191895, -2142338964, 1003377277, -1327143142, -1257643565, 1530170616, 1094023833, 1772482950, -122931633, 385384516, -2084165003, -1068699470, -695744373, 2020976208, 368590353, 1895927966, 590795911, -801502436, -1138273939, -66339510, 726488643, -258835800, -1875984247, -1782570314, -816510529, 1649836276, -1530550427, -1557386014, 361327355, -1535874560, 77259265, 1870792654, -313281033, 37568972, 691080285, -2042323078, -1601771853, 1282462808, -981826951, -567042074, 777763119, -2130072156, -2143985579, -1057524462, -1943230101, 768154032, -100171279, 462244606, -2014186649, 428024956, 995787597, -1552740950, -931294429, -2144691704, 1710735465, -57448170, 662127775, -308476332, 1180980549, -873346750, 1628996571, -2094090912, 553459169, 1662409262, -710374185, 871805740, -690833859, 1882851290, -659006573, 1138412472, 1044740697, -550339002, -903959537, 358320900, 1264682549, -685889166, -189531573, 304102672, 1677374929, -2133838498, -288456121, 977464796, -74930899, 33328650, -125943805, -1503893144, 1388490825, -651960458, -1819742337, 139475892, -151260379, -2042653278, 1361448123, -153571136, 1564428737, 741203086, -1854221385, -1882008436, -1255452643, -1763860422, -1328136077, -1119194344, -812752327, -767914842, -559083793, 692459620, -1262314475, 1037635026, -1705657557, -1403842448, 1187633585, -916303938, -1853587161, -1026463940, 187283213, -977256854, 1552375011, 1426057416, -125333463, 1997112790, 1413614175, -574086892, -469466875, 1395495426, 2112488859, -1135977440, -363240031, -1721725202, 1216514711, 1009362412, -256714243, -1371051878, -1743219373, -1600664968, 424491545, 1759759110, 1522459087, 1042372036, -942628363, 1010836018, -1555436533, 1866044368, -1855132271, -371484130, 97251335, -276393828, 884324589, 685121226, -1311708733, -370337752, 1967022089, 1843158070, -2040883905, -983779724, 1995833061, -1076642206, 463236731, 2086385536, -180129407, 1162244430, 2121773431, 189998924, 1910592477, -158375686, 431446579, 1100665304, 930742777, -1597621914, 151790767, 21316388, -872179755, 627795602, -775385877, -1179924688, 786166129, -1563159426, 1029492455, -1464178180, -22762803, -246010070, -778901853, 788264840, 1658789865, -1590402410, 579506207, 1113979860, 1430809797, 1699355330, -92977317, -874200352, -1493865119, -1770552402, 319965271, 2074564780, -584139331, 1003325786, -588607725, 1613465912, -1039353383, -1015425082, -1874012273, 1275715716, 1154710965, 1483922162, -2079744565, -696145264, 101639505, -2132558114, -2047926841, -2101021860, -1418818387, 1901621130, -1325051005, 1510246120, -681455671, 1084856566, -41288961, 71037236, 1618201253, -391600350, -2035511237, 733838912, 610752833, -1081358834, 1107971895, -1216464372, -1827465315, -702946886, -1528155149, 673312920, -855809607, 1721148966, 1933113967, 600255972, -239578219, 1080983378, -1270538581, -57459216, -100808399, -593323714, -1992631129, -1107415876, 965435021, -2030772246, 1633693795, 215926344, 1690202025, -942407850, -938420769, -432630124, -1242556283, -83401854, -931509989, 146663840, -1903086303, -1088735122, -1558723049, -1792029844, -1341759107, -1450415590, 1357793491, 827721720, -398198375, 1807000710, 277384527, -1177212092, -836101771, 1417040818, -122482805, 1320714576, -375349999, -626482274, 1291324295, 1186862620, 1668489325, -1673297846, 266042691, 1432532392, 418185097, -28600906, 248979647, -273814540, -1355458971, 1501450210, 1679192571, -1145174784, 40567041, 1606277838, 703769847, -1760293684, 209754973, 641540730, -600912461, 2141179736, 534282617, 7066342, -1561096145, 1804327076, 295751509, 396515346, -2088013717, -607554384, -1343266575, 1804459518, 853453415, -1252216964, -1617046963, -1487122262, 95369763, -1385671416, 2112192361, -139961322, 982834079, 1408889172, -507804603, -853185470, -1715926309, -1986670496, -1729315615, 940289326, 642974679, -343736788, 1023001917, 1212418778, 1575207571, -2099820872, -72156839, -1638649530, 1093796623, -1035782652, 798258485, 420121714, 587612491, -1633806320, 602019025, 1273645150, -123291321, 1311897820, 545485869, 710365450, -1475123453, -87579544, -1717571767, 327307894, -1878915457, 1920116404, 519741989, 722778274, 1167725499]
+    }
+  },
+  "internal": {
+    "value$internal": {
+      "covariate_names": {
+        "type": "character",
+        "values": ["grna_n_nonzero", "grna_n_umis", "response_n_nonzero", "response_n_umis"]
+      },
+      "low_moi": {
+        "type": "logical",
+        "values": [false]
+      },
+      "tables": {
+        "grna_target_data_frame": {
+          "type": "table",
+          "class": ["data.frame"],
+          "names": ["grna_target", "grna_id"],
+          "row_names": {
+            "type": "integer",
+            "values": [1, 2]
+          },
+          "columns": {
+            "grna_target": {
+              "type": "character",
+              "values": ["targetZ", "targetA"]
+            },
+            "grna_id": {
+              "type": "character",
+              "values": ["vZ", "vA"]
+            }
+          }
+        }
+      }
+    }
+  },
+  "notes": []
+}

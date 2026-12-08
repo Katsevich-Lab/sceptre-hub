@@ -3,9 +3,9 @@
   "source": {
     "package": "sceptre",
     "version": "0.99.1",
-    "snapshot": "api-snapshot-0.99.1.R",
-    "snapshot_origin": "git show origin/test/b1-frozen-behavior:tools/consistency/tests/_snaps/api/api.R in the sceptre repository",
-    "snapshot_md5": "ade05a7818a2f8d4e12d3e2a672bdb6e"
+    "snapshot": "../reference-results/api/api.json",
+    "snapshot_origin": "the api case of the reference results, recorded by tools/consistency/export.R in the sceptre repository",
+    "snapshot_md5": "2e198f6275c40e94a5a05399c648297a"
   },
   "planned_source": {
     "status": "planned, not final",

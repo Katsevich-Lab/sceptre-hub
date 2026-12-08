@@ -1,17 +1,23 @@
 # Reference results as JSON
 
 The cases of sceptre's frozen behavior suite (see [its README](https://github.com/Katsevich-Lab/sceptre/tree/dev/tools/consistency/README.md)),
-written as gzipped JSON so they can be read without R, for example to check a
-Python port of sceptre. Each file holds a case's inputs, the exported sceptre
-functions it calls with every argument, and what the suite observes. The
-observations are the ones in the suite's snapshots (`tools/consistency/tests/_snaps/`
-in sceptre), and sceptre's `tools/consistency/tests/test-reference.R` checks
-that the two agree.
+as JSON that can be read without R. This folder is the one copy of the
+reference results: sceptre's suite records each case afresh and compares it
+with its file here, and pysceptre is checked against the same files. Each file
+holds a case's inputs, the exported sceptre functions it calls with every
+argument and the state each call leaves, and what the suite observes.
 
-- `manifest.json`: the sceptre version and commit, R version, platform, and
-  one entry per case: `case`, `group`, `description`, `file`, `bytes`,
-  `functions_called`, `getters_called`, `error` and `rng`.
-- `<group>/<case>.json.gz`: one file per case, every case except `api`.
+- `manifest.json`: the sceptre version and commit, R version, platform, the
+  digests of the inputs the cases read (`inputs`), and one entry per case:
+  `case`, `group`, `description`, `file`, `functions_called`,
+  `getters_called`, `error` and `rng`.
+- `<group>/<case>.json`: one file per case. `api/api.json` is the API
+  snapshot: the exports, their arguments with deparsed defaults, the S4
+  methods and the `sceptre_object` slots. `../pysceptre-mirror` builds the
+  mirror list from it.
+
+The files are plain JSON, one field per line and each vector on one line, so a
+changed result shows in a diff.
 
 The files were written by sceptre 0.99.1 (commit `20c33349c`) with R 4.6.0 on
 macOS arm64.
@@ -27,8 +33,8 @@ macOS arm64.
 | `inputs` | Matrices and tables passed as arguments, by name |
 | `calls` | The exported functions called, in order (see below) |
 | `getters_called` | Exported getters the observation used (`get_result()`, ...) |
-| `observation` | Public outputs: `value`, `warnings`, `error`, `rng_after`, as in `_snaps/<group>/<case>.R` |
-| `internal` | Internal state, by path, as in `<case>-internal.R`: QC'd cells (`cells_in_use`), calibration pairs (`negative_control_pairs`), pairwise QC tables, cached fits. These are R slots and may change with the R internals |
+| `observation` | Public outputs at the end of the case: `value`, `warnings`, `error`, `rng_after` |
+| `internal` | Internal state at the end of the case, by path: QC'd cells (`cells_in_use`), calibration pairs (`negative_control_pairs`), pairwise QC tables, cached fits. These are R slots and may change with the R internals |
 | `notes` | What a case does outside exported functions, if anything |
 
 Each element of `calls` has:
@@ -42,6 +48,18 @@ Each element of `calls` has:
 - `warnings`, `error`: what the call signalled.
 - `rng`: `sources` (counts of the random number sources it called) and
   `r_state_changed` (whether R's global generator moved).
+- `state_after`, when the call returns a `sceptre_object`: what that object
+  holds, so that each call can be checked on its own (given its input object
+  and arguments, the same state after it). Its parts are `tables` (the public
+  tables: cell covariates, gRNA assignments, analysis results), `internal`
+  (the R slots, as in the case's `internal`) and, after an import, `import`
+  (the imported matrices and import slots). Only what changed is written:
+  `changes_from` is the call whose result the call received, and the parts
+  given replace that call's state, element by element; `removed` lists the
+  elements of `tables` and `internal` it no longer has. With `changes_from`
+  null (the first call on an object, the saved object, or an object the case
+  changed by hand) the state is given whole. The full state after a call is
+  therefore the chain of changes back to the first call.
 
 Inputs read from files (`import_data_from_cellranger()`,
 `import_data_from_parse()`) are paths into `inst/extdata/` of the sceptre
@@ -102,7 +120,9 @@ The calibration pairs that were drawn are in `internal`
 
 ## Gaps
 
-- `api` (exported names and formals) is R-specific and not exported.
+- `api` describes R functions; pysceptre's signatures are checked against
+  `../pysceptre-mirror/mirror.json`, which is built from it, not against the
+  file directly.
 - `saved_object_0_99_0` starts from an object saved by sceptre 0.99.0, an R
   file Python cannot read. `inputs.saved_object` holds its slots instead.
 - `cache_reuse` clears the cached fits by hand before one call; its argument
@@ -125,15 +145,21 @@ export NOT_CRAN=true LANGUAGE=en R_KEEP_PKG_SOURCE=yes \
 Rscript tools/consistency/export.R
 ```
 
-The script reads each file back and stops if it differs from the run
-(exactly) or from the committed snapshots (at the suite's tolerance). Naming
-cases (`Rscript tools/consistency/export.R import_parse`) rewrites only those
-files and leaves the manifest alone.
+The script reads each file back and stops if it differs from the run.
+Naming cases (`Rscript tools/consistency/export.R import_parse`) rewrites
+only those files and leaves the manifest alone.
+
+sceptre pins the commit of this repository whose files it must reproduce
+(`tools/consistency/sceptre-hub-commit`). A change of results is accepted by
+committing the re-recorded files here, with the reason in the commit message,
+and moving that pin in the sceptre pull request that makes the change. When a
+case differs in sceptre's CI, the run uploads every case as it recorded it, in
+this folder's layout.
 
 ## Reading a case in Python
 
 ```python
-import gzip, json
+import json
 import numpy as np, pandas as pd, scipy.sparse as sp
 
 def vec(v):  # a typed vector as numpy (NA becomes nan, or None)
@@ -142,7 +168,7 @@ def vec(v):  # a typed vector as numpy (NA becomes nan, or None)
     if v["type"] == "factor": return pd.Categorical(x, categories=v["levels"])
     return np.array(x, dtype=object if None in x else None)
 
-case = json.load(gzip.open("reference-results/workflow/workflow_low_nt_perm.json.gz"))
+case = json.load(open("reference-results/workflow/workflow_low_nt_perm.json"))
 m = case["inputs"]["import_data.response_matrix"]
 response = sp.coo_matrix((vec(m["x"]), (m["i"], m["j"])), shape=m["dim"]).tocsr()
 t = case["observation"]["value"]["tables"]["discovery_result"]

@@ -1,10 +1,11 @@
 # Build mirror.json: the list of sceptre functions pysceptre mirrors.
 #
 # Usage (from this folder):
-#   Rscript build_mirror.R [snapshot.R] [exceptions.json] [mirror.json]
+#   Rscript build_mirror.R [api.json] [exceptions.json] [mirror.json]
 #
-# Inputs: the sceptre API snapshot (an R dput of exports, formals with
-# deparsed defaults, and S4 methods) and the hand-written exceptions.json.
+# Inputs: the sceptre API snapshot (the `api` case of ../reference-results:
+# exports, formals with deparsed defaults, and S4 methods) and the
+# hand-written exceptions.json.
 # Every R default is translated to a Python default rule by translate_default();
 # a default with no rule stops the build until exceptions.json covers it.
 
@@ -20,7 +21,14 @@ output_path <- if (length(args) >= 3) args[3] else file.path(here, "mirror.json"
 
 ex <- jsonlite::fromJSON(exceptions_path, simplifyVector = FALSE)
 snapshot_path <- if (length(args) >= 1) args[1] else file.path(here, ex$source$snapshot)
-snapshot <- eval(parse(snapshot_path, keep.source = FALSE))$value
+# The reference files' typed values, as plain R: character vectors, and lists.
+plain <- function(x) {
+  if (!is.list(x)) return(x)
+  if (identical(x$type, "character")) return(unlist(x$values))
+  if (identical(x$type, "list")) return(stats::setNames(lapply(x$values, plain), unlist(x$names)))
+  lapply(x, plain)
+}
+snapshot <- plain(jsonlite::fromJSON(snapshot_path, simplifyVector = FALSE)$observation$value)
 
 # --- R default -> Python default rule -----------------------------------------
 
