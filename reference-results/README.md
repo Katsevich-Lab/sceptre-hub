@@ -1,9 +1,10 @@
 # Reference results as JSON
 
-The cases of sceptre's frozen behavior suite (see [its README](https://github.com/Katsevich-Lab/sceptre/tree/dev/tools/consistency/README.md)),
-as JSON that can be read without R. This folder is the one copy of the
-reference results: sceptre's suite records each case afresh and compares it
-with its file here, and pysceptre is checked against the same files. Each file
+sceptre's reference cases, as JSON that can be read without R. This folder
+is the one copy of the reference results, and [`record/`](record/) holds the
+code that defines the cases and records them. sceptre's frozen behavior suite
+records each case afresh with that code and compares it with its file here,
+and pysceptre is checked against the same files. Each file
 holds a case's inputs, the exported sceptre functions it calls with every
 argument and the state each call leaves, and what the suite observes.
 
@@ -26,7 +27,7 @@ macOS arm64.
 
 | Field | Contents |
 |---|---|
-| `case`, `group`, `description` | As in `consistency_cases()` in sceptre's `tools/consistency/harness.R` |
+| `case`, `group`, `description` | As in `consistency_cases()` in `record/harness.R` |
 | `sceptre_version`, `sceptre_commit` | The sceptre that produced the file |
 | `seed` | R's generator before the case: `set.seed(seed)` with `kind` |
 | `rng` | Which random number sources the case used (see below) |
@@ -130,25 +131,11 @@ The calibration pairs that were drawn are in `internal`
   they are already empty there, so its calls and outputs match the uncleared
   case.
 - Values are from macOS. On Linux, `edge_intercept_only_nt` gives different
-  permutation p-values because of ties (see [the suite's README](https://github.com/Katsevich-Lab/sceptre/tree/dev/tools/consistency/README.md)).
+  permutation p-values because of ties (see [`record/README.md`](record/README.md)).
 
 ## Regenerating
 
-Install the sceptre to record. Then, from the root of a sceptre checkout, with
-this repository checked out beside it as `../sceptre-hub` (or its
-`reference-results/` folder named in `SCEPTRE_REFERENCE_DIR`):
-
-```sh
-export NOT_CRAN=true LANGUAGE=en R_KEEP_PKG_SOURCE=yes \
-  OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-  VECLIB_MAXIMUM_THREADS=1 R_DATATABLE_NUM_THREADS=1
-Rscript tools/consistency/export.R
-```
-
-The script reads each file back and stops if it differs from the run.
-Naming cases (`Rscript tools/consistency/export.R import_parse`) rewrites
-only those files and leaves the manifest alone.
-
+[`record/README.md`](record/README.md) says how to record the cases again.
 sceptre pins the commit of this repository whose files it must reproduce
 (`tools/consistency/sceptre-hub-commit`). A change of results is accepted by
 committing the re-recorded files here, with the reason in the commit message,

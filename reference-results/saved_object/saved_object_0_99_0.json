@@ -1769,5 +1769,5 @@
       }
     }
   },
-  "notes": ["The case starts from an object saved by sceptre 0.99.0 (tests/inputs/saved-objects/sceptre-0.99.0-21f9ea0.rds), an R file Python cannot read. inputs.saved_object holds its slots instead."]
+  "notes": ["The case starts from an object saved by sceptre 0.99.0 (reference-results/record/inputs/saved-objects/sceptre-0.99.0-21f9ea0.rds), an R file Python cannot read. inputs.saved_object holds its slots instead."]
 }

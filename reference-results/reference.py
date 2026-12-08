@@ -527,7 +527,7 @@ def differences(actual, expected, tolerance, path="case", nan_is_na=True):
     expected exact 0 allows |actual| <= 1e-12, unless tolerance is 0).
     Everything else (types, names and their order, dims, lengths, strings,
     other numbers) must be identical. This is reference_differences() in
-    sceptre's tools/consistency/export.R, with one exception: in a `double`
+    record/export.R, with one exception: in a `double`
     vector, NA and NaN are both a missing number and match each other, because
     Python marks a missing number with NaN where R uses NA. Missing values of
     other types (null) must still be missing on both sides. nan_is_na=False
