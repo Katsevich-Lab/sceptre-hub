@@ -47,4 +47,4 @@ The Nextflow pipeline, for distributed analysis on clusters and the cloud.
 
 - [Roadmap](roadmap.qmd): the goals, and the work plan with its dependencies and timeline.
 - [File formats](file-formats/index.md): the Perturb-seq data file format and the sceptre analysis format.
-- [What pysceptre mirrors](pysceptre-mirror/overview.qmd): each sceptre function with its Python signature, and how far pysceptre has got.
+- [pysceptre port status](pysceptre-mirror/overview.qmd): each sceptre function with its Python signature, the recorded cases that call it, and how many of them pysceptre reproduces.
