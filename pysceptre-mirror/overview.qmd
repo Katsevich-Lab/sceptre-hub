@@ -87,7 +87,15 @@ python3 pysceptre-mirror/check_signatures.py --group 1
 The case counts come from the
 [reference results](https://github.com/Katsevich-Lab/sceptre-hub/tree/main/reference-results):
 the recorded sceptre 0.99.1 cases that call each function, directly or as a
-getter. Comparing pysceptre's results with those cases is not run yet.
+getter.
+[`check_results.py`](https://github.com/Katsevich-Lab/sceptre-hub/blob/main/pysceptre-mirror/check_results.py)
+replays those cases against pysceptre and compares its results with R's. It
+calls a function only once its signature matches; until then the function is
+"waiting on signature". "20 of 23 agree" counts the cases compared. A case is a
+chain of calls, so it stops at the first call that does not agree, and the
+later calls in it are blocked: they are listed under the function, not counted.
+Values that random draws decide, such as p-values, are not compared until the
+rule for comparing them is settled.
 
 To see this page for the pysceptre you are working on, run
 [`preview.py`](https://github.com/Katsevich-Lab/sceptre-hub/blob/main/pysceptre-mirror/preview.py)

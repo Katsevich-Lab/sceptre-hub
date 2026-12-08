@@ -1,0 +1,2448 @@
+{
+ "format": "pysceptre-results-report/1",
+ "module": {
+  "name": "pysceptre",
+  "version": "0.6.0",
+  "label": "v0.6.0, commit 7adaa9f5",
+  "commit": null,
+  "branch": null,
+  "uncommitted_changes": null
+ },
+ "reference": {
+  "format": "sceptre-reference/2",
+  "sceptre_version": "0.99.1",
+  "sceptre_commit": "20c33349c2c5a0df66589e37f67238e67c53bcb0"
+ },
+ "signatures": "report report-v0.6.0.txt",
+ "tolerance": 1e-08,
+ "random_draws": {
+  "note": "not compared: random draws (Monte Carlo rule not settled)",
+  "sources": {
+   "fisher_yates_sampler": {
+    "columns": [
+     "p_value",
+     "significant",
+     "stage",
+     "xi",
+     "omega",
+     "alpha",
+     "z_null_*"
+    ]
+   },
+   "hybrid_fisher_iwor_sampler": {
+    "columns": [
+     "p_value",
+     "significant",
+     "stage",
+     "xi",
+     "omega",
+     "alpha",
+     "z_null_*"
+    ]
+   },
+   "crt_index_sampler_fast": {
+    "columns": [
+     "p_value",
+     "significant",
+     "stage",
+     "xi",
+     "omega",
+     "alpha",
+     "z_null_*"
+    ]
+   },
+   "sample_undercover_pairs_v2": {
+    "tables": [
+     "calibration_result"
+    ]
+   },
+   "sample_combinations_v2": {
+    "tables": [
+     "calibration_result"
+    ]
+   },
+   "get_random_starting_guesses": {
+    "tables": [
+     "grna_assignments"
+    ]
+   }
+  },
+  "bonferroni_selected": [
+   "n_nonzero_trt",
+   "n_nonzero_cntrl",
+   "log_2_fold_change"
+  ]
+ },
+ "summary": {
+  "cases": 31,
+  "cases_replayed": 0,
+  "calls": {
+   "agree": 0,
+   "differ": 0,
+   "waiting on signature": 31,
+   "not replayable": 0,
+   "blocked": 122
+  },
+  "functions_compared": 0,
+  "functions_agree_on_every_case": 0
+ },
+ "cases": [
+  {
+   "case": "import_matrix_low",
+   "file": "import/import_matrix_low.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "import_matrix_vector",
+   "file": "import/import_matrix_vector.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "import_dense_symmetric",
+   "file": "import/import_dense_symmetric.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "import_cellranger_two_directories",
+   "file": "import/import_cellranger_two_directories.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data_from_cellranger",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data_from_cellranger",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "import_cellranger_one_directory",
+   "file": "import/import_cellranger_one_directory.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data_from_cellranger",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data_from_cellranger",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "import_cellranger_one_directory_covariates",
+   "file": "import/import_cellranger_one_directory_covariates.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data_from_cellranger",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data_from_cellranger",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "import_parse",
+   "file": "import/import_parse.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data_from_parse",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data_from_parse",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "assign_low_maximum",
+   "file": "assignment/assign_low_maximum.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "assign_low_thresholding",
+   "file": "assignment/assign_low_thresholding.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "assign_low_mixture",
+   "file": "assignment/assign_low_mixture.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "assign_high_mixture",
+   "file": "assignment/assign_high_mixture.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "assign_high_thresholding",
+   "file": "assignment/assign_high_thresholding.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "workflow_low_nt_perm",
+   "file": "workflow/workflow_low_nt_perm.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_calibration_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "run_power_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "workflow_low_complement_perm",
+   "file": "workflow/workflow_low_complement_perm.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_calibration_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "run_power_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "workflow_high_complement_crt",
+   "file": "workflow/workflow_high_complement_crt.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_calibration_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "run_power_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "workflow_low_complement_crt",
+   "file": "workflow/workflow_low_complement_crt.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_calibration_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "run_power_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "workflow_high_perm",
+   "file": "workflow/workflow_high_perm.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_calibration_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "run_power_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "workflow_low_bonferroni",
+   "file": "workflow/workflow_low_bonferroni.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_calibration_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "run_power_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "workflow_low_singleton",
+   "file": "workflow/workflow_low_singleton.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_calibration_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "run_power_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "example_low_defaults",
+   "file": "workflow/example_low_defaults.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "construct_positive_control_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "construct_trans_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "run_calibration_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 8,
+     "function": "run_power_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 9,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 10,
+     "function": "write_outputs_to_directory",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "example_high_defaults",
+   "file": "workflow/example_high_defaults.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "construct_positive_control_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "construct_cis_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "run_calibration_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 8,
+     "function": "run_power_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 9,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "pairs_constructors",
+   "file": "pairs/pairs_constructors.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "construct_positive_control_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "construct_cis_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "construct_cis_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "construct_trans_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "construct_trans_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "construct_trans_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "pairs_trans_caller_mutation",
+   "file": "pairs/pairs_trans_caller_mutation.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "construct_positive_control_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "construct_trans_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "pairs_cis_unsorted_positions",
+   "file": "pairs/pairs_cis_unsorted_positions.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "construct_cis_pairs",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "cache_reuse",
+   "file": "cache/cache_reuse.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "run_discovery_analysis",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_assignments",
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 8,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 9,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_grna_assignments",
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 10,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 11,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 12,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 13,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 14,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 15,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 16,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 17,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 18,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 19,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "cache_control_switch",
+   "file": "cache/cache_control_switch.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_calibration_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 8,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 9,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "cache_control_switch_cleared",
+   "file": "cache/cache_control_switch_cleared.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_calibration_check",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 6,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 7,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 8,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 9,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "edge_duplicate_pairs",
+   "file": "edge/edge_duplicate_pairs.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "edge_no_passing_pairs",
+   "file": "edge/edge_no_passing_pairs.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_discovery_analysis",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "edge_intercept_only_nt",
+   "file": "edge/edge_intercept_only_nt.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "import_data",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_matrix",
+      "get_response_matrix"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 2,
+     "function": "set_analysis_parameters",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 3,
+     "function": "assign_grnas",
+     "getters": [
+      "get_grna_assignments"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 4,
+     "function": "run_qc",
+     "getters": [],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    },
+    {
+     "index": 5,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_result"
+     ],
+     "status": "blocked",
+     "blocked_by": {
+      "function": "import_data",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  },
+  {
+   "case": "saved_object_0_99_0",
+   "file": "saved_object/saved_object_0_99_0.json",
+   "calls": [
+    {
+     "index": 1,
+     "function": "run_discovery_analysis",
+     "getters": [
+      "get_cell_covariates",
+      "get_grna_assignments",
+      "get_result"
+     ],
+     "status": "waiting on signature",
+     "blocked_by": {
+      "function": "run_discovery_analysis",
+      "call": 1,
+      "status": "waiting on signature"
+     }
+    }
+   ]
+  }
+ ],
+ "functions": {
+  "assign_grnas": {
+   "python_name": "assign_grnas",
+   "signature": "argument mismatch",
+   "n_cases": 19,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "construct_cis_pairs": {
+   "python_name": "construct_cis_pairs",
+   "signature": "missing",
+   "n_cases": 3,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "construct_positive_control_pairs": {
+   "python_name": "construct_positive_control_pairs",
+   "signature": "missing",
+   "n_cases": 4,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "construct_trans_pairs": {
+   "python_name": "construct_trans_pairs",
+   "signature": "missing",
+   "n_cases": 3,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "get_cell_covariates": {
+   "python_name": "get_cell_covariates",
+   "signature": "missing",
+   "n_cases": 21,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "get_grna_assignments": {
+   "python_name": "get_grna_assignments",
+   "signature": "missing",
+   "n_cases": 19,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "get_grna_matrix": {
+   "python_name": "get_grna_matrix",
+   "signature": "missing",
+   "n_cases": 6,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "get_response_matrix": {
+   "python_name": "get_response_matrix",
+   "signature": "missing",
+   "n_cases": 16,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "get_result": {
+   "python_name": "get_result",
+   "signature": "missing",
+   "n_cases": 14,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "import_data": {
+   "python_name": "import_data",
+   "signature": "missing",
+   "n_cases": 26,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "import_data_from_cellranger": {
+   "python_name": "import_data_from_cellranger",
+   "signature": "missing",
+   "n_cases": 3,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "import_data_from_parse": {
+   "python_name": "import_data_from_parse",
+   "signature": "missing",
+   "n_cases": 1,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "plot": {
+   "python_name": "SceptreObject.plot",
+   "signature": "missing",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "plot_assign_grnas": {
+   "python_name": "plot_assign_grnas",
+   "signature": "missing",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "plot_covariates": {
+   "python_name": "plot_covariates",
+   "signature": "missing",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "plot_grna_count_distributions": {
+   "python_name": "plot_grna_count_distributions",
+   "signature": "missing",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "plot_response_grna_target_pair": {
+   "python_name": "plot_response_grna_target_pair",
+   "signature": "missing",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "plot_run_calibration_check": {
+   "python_name": "plot_run_calibration_check",
+   "signature": "missing",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "plot_run_discovery_analysis": {
+   "python_name": "plot_run_discovery_analysis",
+   "signature": "missing",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "plot_run_power_check": {
+   "python_name": "plot_run_power_check",
+   "signature": "missing",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "plot_run_qc": {
+   "python_name": "plot_run_qc",
+   "signature": "missing",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "print": {
+   "python_name": "SceptreObject.__repr__",
+   "signature": "missing",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "read_ondisc_backed_sceptre_object": {
+   "python_name": "read_ondisc_backed_sceptre_object",
+   "signature": "not checked",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "run_calibration_check": {
+   "python_name": "run_calibration_check",
+   "signature": "argument mismatch, default mismatch",
+   "n_cases": 11,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "run_discovery_analysis": {
+   "python_name": "run_discovery_analysis",
+   "signature": "argument mismatch",
+   "n_cases": 15,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "run_power_check": {
+   "python_name": "run_power_check",
+   "signature": "argument mismatch",
+   "n_cases": 9,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "run_qc": {
+   "python_name": "run_qc",
+   "signature": "missing",
+   "n_cases": 14,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "set_analysis_parameters": {
+   "python_name": "set_analysis_parameters",
+   "signature": "missing",
+   "n_cases": 20,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "write_ondisc_backed_sceptre_object": {
+   "python_name": "write_ondisc_backed_sceptre_object",
+   "signature": "not checked",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "write_outputs_to_directory": {
+   "python_name": "write_outputs_to_directory",
+   "signature": "not checked",
+   "n_cases": 1,
+   "status": "waiting",
+   "summary": "waiting on signature"
+  },
+  "import_data_from_sce": {
+   "python_name": "import_data_from_sce",
+   "signature": "not checked",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "read_sceptre_object": {
+   "python_name": "read_sceptre_object",
+   "signature": "not checked",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  },
+  "write_sceptre_object": {
+   "python_name": "write_sceptre_object",
+   "signature": "not checked",
+   "n_cases": 0,
+   "status": "no cases",
+   "summary": "0 cases"
+  }
+ }
+}

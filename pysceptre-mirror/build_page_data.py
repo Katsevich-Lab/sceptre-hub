@@ -1,6 +1,7 @@
 """Write mirror-data.js, the data of the site's mirror list page, from mirror.json and a check report.
 
-Usage: python3 build_page_data.py [--report report-v0.6.0.txt] [--reference DIR] [--checked NAME SHORT]
+Usage: python3 build_page_data.py [--report report-v0.6.0.txt] [--reference DIR]
+                                  [--results results-v0.6.0.json] [--checked NAME SHORT]
                                   [--out mirror-data.js]
 
 The report is check_signatures.py's text output, or its --json output (a
@@ -8,7 +9,8 @@ The report is check_signatures.py's text output, or its --json output (a
 ("pysceptre v0.6.0", short "v0.6.0") unless --checked gives a name and a short
 form. From the reference results' manifest (--reference, by default
 ../reference-results) it adds, per function, the recorded cases that call it
-and an `agreement` entry, null until results are compared with R.
+and an `agreement` entry: its entry in check_results.py's JSON report
+(--results), or null without one.
 Standard library only. site/build.sh and preview.py run it; overview.qmd and
 mirror.js show the data.
 """
@@ -16,6 +18,7 @@ mirror.js show the data.
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -103,7 +106,21 @@ def coverage(mirror, folder):
         called = [c["case"] for c in cases if name in c["functions_called"] or name in c["getters_called"]]
         functions[name] = {"cases": called, "agreement": None}
     return {"format": data.get("format"), "sceptre_version": data.get("sceptre_version"),
-            "n_cases": len(cases), "files": {c["case"]: c.get("file") for c in cases}, "functions": functions}
+            "sceptre_commit": data.get("sceptre_commit"), "n_cases": len(cases), "files": {c["case"]: c.get("file") for c in cases}, "functions": functions}
+
+
+def add_results(reference, path):
+    """Fill each function's `agreement` from check_results.py's JSON report."""
+    report = json.loads(Path(path).read_text())
+    recorded = report["reference"]["sceptre_commit"]
+    if reference.get("sceptre_commit") and recorded != reference["sceptre_commit"]:
+        print(f"warning: {Path(path).name} replayed the cases of sceptre commit {recorded}, "
+              f"not those of the reference results here ({reference['sceptre_commit']})", file=sys.stderr)
+    for name, entry in reference["functions"].items():
+        entry["agreement"] = report["functions"].get(name)
+    reference["results"] = {"file": Path(path).name, "signatures": report["signatures"],
+                            "tolerance": report["tolerance"], "summary": report["summary"],
+                            "random_draws_note": report["random_draws"]["note"]}
 
 
 def checked_name(header):
@@ -119,6 +136,8 @@ def main(argv=None):
     parser.add_argument("--report", default=str(HERE / "report-v0.6.0.txt"))
     parser.add_argument("--reference", default=str(HERE.parent / "reference-results"),
                         help="folder of the reference results (default: ../reference-results)")
+    parser.add_argument("--results", default=str(HERE / "results-v0.6.0.json"),
+                        help="check_results.py's JSON report (default: results-v0.6.0.json); '' for none")
     parser.add_argument("--checked", nargs=2, metavar=("NAME", "SHORT"),
                         help='how the page names the checked pysceptre, for example "your pysceptre" "yours"')
     parser.add_argument("--out", default=str(HERE / "mirror-data.js"))
@@ -133,6 +152,8 @@ def main(argv=None):
         "checked": dict(zip(("name", "short"), args.checked or checked_name(header))),
         "reference": coverage(mirror, args.reference),
     }
+    if args.results and data["reference"] is not None:
+        add_results(data["reference"], args.results)
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     Path(args.out).write_text(f"window.MIRROR = {payload};\n")
     print(f"wrote {args.out}")

@@ -99,6 +99,12 @@
 .mirror-cases code { display: inline-block; font-size: 0.78rem; background: var(--mirror-soft); border: 1px solid #e9ecef; border-radius: 0.3rem; padding: 0.1rem 0.4rem; color: #212529; }
 .mirror-cases a:hover code { border-color: var(--st-port); }
 .mirror-cases-none, .mirror-agree { font-size: 0.88rem; color: #6c757d; margin: 0 0 0.6rem; }
+.badge.res { background: #fff; color: #495057; border: 1px solid #ced4da; font-weight: 500; }
+.badge.res.waiting { color: #868e96; border-style: dashed; }
+.mirror-outcomes { font-size: 0.86rem; margin: 0 0 0.6rem; padding-left: 1.2rem; color: #495057; }
+.mirror-outcomes li { margin-bottom: 0.2rem; overflow-wrap: anywhere; }
+.mirror-outcomes li.differ::marker { color: var(--ck-differ); }
+.mirror-outcomes code { white-space: normal; font-size: 0.8rem; }
 
 /* open calls */
 .mirror-calls { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.6rem; }

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Show the mirror list page for your own pysceptre: its signatures checked against the list.
+"""Show the mirror list page for your own pysceptre: its signatures and results checked against sceptre's.
 
-Usage: python preview.py [--group 1|2|all] [--out DIR] [--no-open]
+Usage: python preview.py [--group 1|2|all] [--extdata DIR] [--out DIR] [--no-open]
 
 Run it with the Python that has your pysceptre installed, for example an
 editable install in your virtual environment:
 
     /path/to/pysceptre/.venv/bin/python /path/to/sceptre-hub/pysceptre-mirror/preview.py
 
-It checks that pysceptre with check_signatures.py, writes the page's data from
-the JSON report and the reference results' manifest (../reference-results),
-renders the page with Quarto and opens it in your browser. After a
+It checks that pysceptre's signatures with check_signatures.py, replays the
+reference results (../reference-results) against it with check_results.py,
+writes the page's data from the two JSON reports, renders the page with Quarto
+and opens it in your browser. After a
 change to pysceptre, run it again and reload the page. The page says which
 branch and commit it checked, and whether there were uncommitted changes.
 
@@ -19,7 +20,6 @@ next to this script (not committed).
 """
 
 import argparse
-import importlib.util
 import json
 import shutil
 import subprocess
@@ -27,34 +27,30 @@ import sys
 import webbrowser
 from pathlib import Path
 
+from check_results import module_source
+
 HERE = Path(__file__).resolve().parent
 PAGE_FILES = ["overview.qmd", "mirror.js", "mirror.css"]
 
 
-def git(folder, *args):
-    out = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True)
-    return out.stdout.strip() if out.returncode == 0 else None
-
-
 def describe(module):
     """Where the checked pysceptre comes from: its git branch and commit, if it is a checkout."""
-    spec = importlib.util.find_spec(module)
-    if spec is None or not spec.origin:
+    source = module_source(module)
+    if source is None:
         raise SystemExit(f"{module} is not importable with {sys.executable}: run this script with the Python "
                          f"that has your {module} installed.")
-    folder = Path(spec.origin).parent
-    commit = git(folder, "rev-parse", "--short", "HEAD")
-    if commit is None:
-        return f"installed at {folder}"
-    branch = git(folder, "rev-parse", "--abbrev-ref", "HEAD")
-    changed = git(folder, "status", "--porcelain", "--untracked-files=no")
-    return f"{branch} @ {commit}" + (", with uncommitted changes" if changed else "")
+    if source["commit"] is None:
+        return f"installed at {source['location']}"
+    return f"{source['branch']} @ {source['commit']}" + (
+        ", with uncommitted changes" if source["uncommitted_changes"] else "")
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--group", choices=["1", "2", "all"], default="1")
     parser.add_argument("--module", default="pysceptre")
+    parser.add_argument("--extdata", metavar="DIR",
+                        help="sceptre's inst/extdata folder, to replay the cases that import files")
     parser.add_argument("--out", default=str(HERE / "_preview"), help="folder for the page (default: _preview/ here)")
     parser.add_argument("--no-open", action="store_true", help="do not open the page in a browser")
     args = parser.parse_args(argv)
@@ -77,7 +73,19 @@ def main(argv=None):
         sys.stderr.write(check.stderr)
         raise SystemExit("check_signatures.py failed.")
 
+    # the same pysceptre, replayed on the reference cases; 1 means a call disagrees
+    results = out / "results.json"
+    results.unlink(missing_ok=True)
+    replay = subprocess.run([sys.executable, str(HERE / "check_results.py"), "--module", args.module,
+                             "--signatures", str(report), "--label", label, "--json", str(results),
+                             *(["--extdata", args.extdata] if args.extdata else [])],
+                            capture_output=True, text=True)
+    if replay.returncode not in (0, 1) or not results.exists():
+        sys.stderr.write(replay.stderr)
+        raise SystemExit("check_results.py failed.")
+
     subprocess.run([sys.executable, str(HERE / "build_page_data.py"), "--report", str(report),
+                    "--results", str(results),
                     "--checked", "your pysceptre", "yours", "--out", str(out / "mirror-data.js")],
                    check=True, stdout=subprocess.DEVNULL)
     render = subprocess.run(["quarto", "render", "overview.qmd", "-M", "theme:cosmo"], cwd=out,
@@ -88,7 +96,8 @@ def main(argv=None):
 
     page = out / "overview.html"
     summary = json.loads(report.read_text())["summary_line"]
-    print(f"pysceptre {label}\n{summary}\npage: {page}")
+    replayed = next(line for line in replay.stdout.splitlines() if line.startswith("summary:"))
+    print(f"pysceptre {label}\n{summary}\nresults {replayed}\npage: {page}")
     if not args.no_open:
         webbrowser.open(page.as_uri())
 

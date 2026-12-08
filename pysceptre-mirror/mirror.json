@@ -3759,6 +3759,7 @@
         "value": 1,
         "type": "integer"
       },
+      "execution_only": true,
       "reason": "One n_jobs argument replaces parallel, n_processors and BPPARAM: parallel = FALSE (the R default) is n_jobs = 1; parallel = TRUE with n_processors = \"auto\" is n_jobs = -1; n_processors = k is n_jobs = k.",
       "open": true,
       "note": "Default 1 (serial, as R's parallel = FALSE) and -1 for all cores follow the joblib convention; the maintainer may prefer None."

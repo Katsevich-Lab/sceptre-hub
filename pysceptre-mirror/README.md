@@ -29,9 +29,12 @@ information only.
 | `build_mirror.R` | Builds `mirror.json` from the API snapshot and `exceptions.json`. The snapshot is the `api` case of the reference results, `../reference-results/api/api.json`: exports, formals with deparsed defaults, S4 methods. |
 | `check_signatures.py` | Compares pysceptre's signatures with `mirror.json` and prints a report; `--json` also writes it as JSON. Standard library only. |
 | `report-v0.6.0.txt` | The group-1 report for pysceptre v0.6.0. |
+| `check_results.py` | Replays the reference results against pysceptre and compares its results with R's; `--json` also writes the report as JSON. Needs numpy, pandas and scipy. |
+| `test_check_results.py` | Tests of `check_results.py`, against a stand-in for pysceptre (pytest). |
+| `results-v0.6.0.json` | The results report for pysceptre v0.6.0. |
 | `overview.qmd`, `mirror.js`, `mirror.css` | The site's page for browsing the list. |
-| `build_page_data.py` | Writes `mirror-data.js`, the page's data, from `mirror.json`, a report (text or JSON) and the reference results' manifest. `site/build.sh` runs it; the file is not committed. |
-| `preview.py` | Shows the page for your own pysceptre: checks it, renders the page and opens it. |
+| `build_page_data.py` | Writes `mirror-data.js`, the page's data, from `mirror.json`, a signature report (text or JSON), the reference results' manifest and a results report. `site/build.sh` runs it with the v0.6.0 reports; the file is not committed. |
+| `preview.py` | Shows the page for your own pysceptre: checks its signatures and results, renders the page and opens it. |
 
 In `mirror.json`, each function has `r_arguments` (every R argument with its R
 default, status and group) and `python_parameters` (the Python signature the
@@ -156,13 +159,75 @@ function, the recorded sceptre cases that call it, directly
 (`functions_called`) or as a getter (`getters_called`). The page shows the
 count on each function, lists the cases in its entry, and has a figure for the
 functions with at least one case. Each function's data also has an
-`agreement` entry for the comparison of pysceptre's results with R's; it is
-null until that comparison runs, and the page says "not run yet".
+`agreement` entry, its entry in the results report (`--results`, by default
+`results-v0.6.0.json`); with `--results ''` it is null and the page says "not
+run yet".
+
+## Checking results against R
+
+`check_results.py` replays each recorded case against an importable pysceptre
+and compares the results with R's:
+
+```sh
+PYTHONPATH=/path/to/pysceptre/src python check_results.py --signatures report.json --json results.json
+```
+
+- **Which functions run.** Only those whose signature matches, from
+  `check_signatures.py`'s report (`--signatures`, text or JSON) or from the
+  check run here. The others are "waiting on signature".
+- **Calls.** Each recorded call runs the function's `python_name` with the
+  recorded arguments, by their Python names. Arguments left at their defaults
+  are left out, since the signature check ensures equal defaults. Arguments
+  whose Python counterpart is marked `execution_only` in `exceptions.json`
+  (`parallel` and `n_processors`, for `n_jobs`) are dropped. An argument the
+  mirror cannot translate (one never ported, an object the case changed by
+  hand, the object saved by sceptre 0.99.0, a path into R's temporary
+  directory) makes the call "not replayable". A length-one vector is passed as
+  a scalar, a longer one as a list, and a formula as its text. Paths into
+  sceptre's `inst/extdata/` need `--extdata`, that folder of a sceptre
+  checkout, whose files are checked against the recorded digests. A function
+  may return the analysis object or change it in place and return `None`.
+- **What is compared.** A returned value is compared with the recorded one.
+  An analysis object is compared through the tables R recorded for the call,
+  each read with the getter sceptre's harness used (`get_cell_covariates()`,
+  `get_grna_assignments()`, `get_result()`, `get_response_matrix()`,
+  `get_grna_matrix()`; see `reference-results/record/harness.R`), which must
+  itself have a matching signature. The R internal slots are not compared. If
+  R raised an error, Python must raise; messages and warnings are not compared.
+- **The rule.** `reference.differences()`, at sceptre's relative tolerance of
+  1e-8 (`--tolerance`). Only R bookkeeping is removed first: a table's class
+  (data.table, tibble) and R's default row names. Column names, their order,
+  types and values must match.
+- **Random draws.** R and Python draw different random numbers, and how close
+  results that depend on draws must be is not settled. For a call that drew
+  random numbers, the values the draws decide are not compared: p-values,
+  significance, the resampled null statistics, their skew-normal fit and the
+  stopping stage (and, under bonferroni, each target's counts and fold change,
+  taken from its gRNA with the smallest p-value); every value of a calibration
+  result, whose pairs are drawn; and mixture assignments. Rows ordered by
+  p-value are compared in pair order. The list is `RANDOM_DRAWS` in
+  `check_results.py`.
+- **Counting.** A case is a chain of calls, so it stops at the first call
+  that does not agree, and the later calls are blocked by it. A case counts
+  for a function only if every call before the function's last call in it
+  agreed; otherwise it is listed as blocked, not counted. "20 of 23 agree, 3
+  blocked" means 23 cases were compared. A difference in a table counts
+  against both the function that produced it and the getter that read it.
+
+The JSON report (`pysceptre-results-report/1`) has `module`, `reference`,
+`signatures`, `tolerance`, `random_draws`, `summary`, `cases` (each call's
+status and first difference) and `functions` (per R function: `status`,
+`summary`, counts and the cases that do not agree); `json_report()` in
+`check_results.py` describes the fields. The exit status is 1 if a call
+disagrees. `results-v0.6.0.json` was made from pysceptre v0.6.0's source
+with `--signatures report-v0.6.0.txt`, so the site shows the same pysceptre in
+both columns.
 
 ## Seeing the page for your pysceptre
 
 `preview.py` shows the site's page for the pysceptre you are working on: it
-runs the checker, renders the page with Quarto and opens it, in a few seconds.
+checks its signatures, replays the reference results against it, renders the
+page with Quarto and opens it.
 Run it with the Python that has your pysceptre installed, for example an
 editable install in a virtual environment:
 
@@ -173,15 +238,14 @@ editable install in a virtual environment:
 After a change, run it again and reload the page. The page says which branch
 and commit it checked and whether there were uncommitted changes. It is written
 to `_preview/` here, which is not committed. The page also shows the recorded
-cases from `../reference-results`. Options: `--group 1|2|all`,
-`--out DIR`, `--no-open`. Needs Quarto.
+cases from `../reference-results` and how many agree. Options: `--group
+1|2|all`, `--extdata DIR`, `--out DIR`, `--no-open`. Needs Quarto.
 
 ## Regenerating the list
 
-When the sceptre API changes, re-record the reference results in sceptre
-(`Rscript tools/consistency/export.R`, which writes `reference-results/`
-including `api/api.json`; see `../reference-results/README.md`), then rebuild
-the list here (R with `jsonlite`):
+When the sceptre API changes, re-record the reference results, including
+`api/api.json` (see `../reference-results/record/README.md`), then rebuild the
+list here (R with `jsonlite`):
 
 ```sh
 Rscript build_mirror.R

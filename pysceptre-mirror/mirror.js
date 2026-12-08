@@ -33,14 +33,40 @@ const HUB = "https://github.com/Katsevich-Lab/sceptre-hub/blob/main/reference-re
 const cov = f => REF ? REF.functions[f.r_name] || {cases: [], agreement: null} : null;
 const nCases = f => cov(f) ? cov(f).cases.length : 0;
 const casesText = n => n === 1 ? "1 case" : `${n} cases`;
+// agreement: check_results.py's entry for the function. "20 of 23 agree" counts the cases compared;
+// a case blocked by an earlier call that did not agree is listed, not counted.
+const RES = REF ? REF.results : null;
+const agreement = f => cov(f) ? cov(f).agreement : null;
 const agreeText = a => !a ? "not run yet" : a.summary || a.status;
 const agreeClass = a => !a ? "" : a.status === "agree" ? "ck-match" : a.status === "differ" ? "ck-differ" : "";
+const caseLink = n => REF.files[n] ? `<a href="${esc(HUB + REF.files[n])}"><code>${esc(n)}</code></a>` : `<code>${esc(n)}</code>`;
+function outcomeItem(o) {
+  if (o.status === "differ") {
+    const d = o.difference;
+    return `<li class="differ">${caseLink(o.case)} call ${esc(o.call)} (<code>${esc(o.function)}</code>): <code>${esc(d.path)}</code>: ${esc(d.message)}; actual <code>${esc(d.actual)}</code>, expected <code>${esc(d.expected)}</code></li>`;
+  }
+  if (o.status === "blocked") {
+    const b = o.blocked_by;
+    return `<li>${caseLink(o.case)} blocked by <code>${esc(b.function)}</code> (call ${esc(b.call)}, ${esc(b.status)})${o.reason ? ": " + esc(o.reason) : ""}</li>`;
+  }
+  return `<li>${caseLink(o.case)} not compared${o.reason ? ": " + esc(o.reason) : ""}</li>`;
+}
+function resultsBlock(a) {
+  let out = `<p class="mirror-agree">Results against R: <span class="${agreeClass(a)}">${esc(agreeText(a))}</span>`;
+  if (a && a.status === "waiting") out += `. Its results are compared once its signature matches.`;
+  else if (a && a.blocked) out += `. The count is of cases compared; a blocked case stopped at an earlier call that did not agree.`;
+  out += `</p>`;
+  if (a && a.cases && a.cases.length) out += `<ul class="mirror-outcomes">${a.cases.map(outcomeItem).join("")}</ul>`;
+  if (a && a.random_draws) out += `<p class="mirror-agree">${esc(a.random_draws.note[0].toUpperCase() + a.random_draws.note.slice(1))}: ` +
+    Object.entries(a.random_draws.tables).map(([t, cols]) => `<code>${esc(t)}</code> (${cols.map(esc).join(", ")})`).join("; ") + `.</p>`;
+  return out;
+}
 function casesBlock(f) {
   const c = cov(f); if (!c) return "";
-  const list = c.cases.map(n => REF.files[n] ? `<a href="${esc(HUB + REF.files[n])}"><code>${esc(n)}</code></a>` : `<code>${esc(n)}</code>`).join("");
+  const list = c.cases.map(caseLink).join("");
   return `<h4>Recorded cases: ${c.cases.length ? casesText(c.cases.length) : "none"}</h4>
     ${c.cases.length ? `<div class="mirror-cases">${list}</div>` : `<p class="mirror-cases-none">No recorded sceptre ${esc(REF.sceptre_version || "")} case calls it.</p>`}
-    ${c.cases.length ? `<p class="mirror-agree">Results against R: <span class="${agreeClass(c.agreement)}">${esc(agreeText(c.agreement))}</span></p>` : ""}`;
+    ${c.cases.length ? resultsBlock(c.agreement) : ""}`;
 }
 
 // Python and R values as code
@@ -102,6 +128,8 @@ function entry(f) {
   const badges = [statusBadge(f), `<span class="badge text-bg-light border">Group ${f.group}</span>`];
   if (isOpen(f)) badges.push(`<span class="badge st-open">Open call</span>`);
   if (REF) badges.push(`<span class="badge cov${nCases(f) ? "" : " none"}" title="Recorded sceptre cases that call it">${esc(casesText(nCases(f)))}</span>`);
+  const a = agreement(f);
+  if (a && nCases(f)) badges.push(`<span class="badge res${a.status === "waiting" ? " waiting" : ""} ${agreeClass(a)}" title="Results against R on the recorded cases">${esc(agreeText(a))}</span>`);
   const target = f.status === "never" ? "not ported" : f.status === "deferred" ? "deferred" : f.python_name;
   return `<details class="mirror-fn" id="${anchor(f.r_name)}">
     <summary>
@@ -126,17 +154,23 @@ const g1 = F.filter(f => f.group === 1), g2 = F.filter(f => f.group === 2);
 const ported = F.filter(f => f.status === "port" || f.status === "counterpart").length;
 const matching = g1.filter(f => f.check?.status.includes("matching")).length;
 const exercised = F.filter(f => (f.status === "port" || f.status === "counterpart") && nCases(f) > 0).length;
+function resultsFig() {
+  const compared = F.filter(f => agreement(f)?.compared > 0);
+  if (!compared.length) return ["0", "functions compared with R so far: their signatures must match first"];
+  return [`${compared.filter(f => agreement(f).differ === 0).length} of ${compared.length}`, "functions agree with R on every compared case"];
+}
 $("mirror-figs").innerHTML = [
   [`${ported} of ${F.length}`, "sceptre functions pysceptre will have"],
   [g1.length, "can be ported now (group 1)"],
   [`${matching} of ${g1.length}`, "of those match in " + C.name],
   ...(REF ? [[`${exercised} of ${ported}`, `functions exercised by recorded cases (${REF.n_cases} cases)`]] : []),
+  ...(RES ? [resultsFig()] : []),
   [M.open_judgment_calls.length, "open judgment calls", "open"]
 ].map(([b, s, c]) => `<div class="fig ${c || ""}"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
 
 const tile = f => `<a class="tile st-${f.status}" href="#${anchor(f.r_name)}" data-go="${anchor(f.r_name)}">
   <code>${esc(f.r_name)}</code>${isOpen(f) ? `<span class="dot" title="Open call"></span>` : ""}
-  <small class="${f.group === 1 ? checkClass(f) : ""}">${f.group === 1 ? esc(checkText(f)) : esc(STATUS[f.status].toLowerCase())}</small>${REF && nCases(f) ? `<small class="cov">${esc(casesText(nCases(f)))}</small>` : ""}</a>`;
+  <small class="${f.group === 1 ? checkClass(f) : ""}">${f.group === 1 ? esc(checkText(f)) : esc(STATUS[f.status].toLowerCase())}</small>${REF && nCases(f) ? `<small class="cov">${esc(casesText(nCases(f)))}${agreement(f)?.compared || agreement(f)?.blocked ? `<span class="${agreeClass(agreement(f))}"> · ${esc(agreeText(agreement(f)))}</span>` : ""}</small>` : ""}</a>`;
 const group = (g, list) => {
   const cats = CATS.map(([c]) => c).filter(c => list.some(f => f.cat === c));
   return `<section class="grp grp${g}"><h3>Group ${g} <span>${esc(g === "1" ? "now" : "after the R update")}</span></h3>
@@ -145,7 +179,7 @@ const group = (g, list) => {
 $("mirror-map").innerHTML = group("1", g1) + group("2", g2);
 $("mirror-legend").innerHTML = Object.entries(STATUS).map(([k, v]) => `<span><i class="sw st-${k}"></i>${esc(v)}</span>`).join("") +
   `<span><i class="dot"></i>Open call</span><span>Small text: what the check found in ${esc(C.name)}</span>` +
-  (REF ? `<span>Cases: recorded sceptre ${esc(REF.sceptre_version || "")} cases that call the function</span>` : "");
+  (REF ? `<span>Cases: recorded sceptre ${esc(REF.sceptre_version || "")} cases that call the function${RES ? ", and how many of those compared agree with R" : ""}</span>` : "");
 
 // filters and the list
 const state = {q: "", group: "all", status: "all", open: false};
@@ -204,5 +238,6 @@ $("mirror-calls").innerHTML = M.open_judgment_calls.map(o => {
 document.querySelectorAll(".mirror-checked").forEach(e => { e.textContent = C.name; });
 $("mirror-extras").innerHTML = R.extras.map(n => `<code>${esc(n)}</code>`).join(", ") || "none";
 const module = (R.header.find(l => l.startsWith("module:")) || "").replace(/^module:\s*/, "");
-$("mirror-source").textContent = `Built from the sceptre ${M.source.version} API snapshot (md5 ${M.source.snapshot_md5}); group 2 from ${M.planned_source.source}. Checked: ${module}.`;
+$("mirror-source").textContent = `Built from the sceptre ${M.source.version} API snapshot (md5 ${M.source.snapshot_md5}); group 2 from ${M.planned_source.source}. Checked: ${module}.` +
+  (RES ? ` Results against R: ${RES.file} (signatures: ${RES.signatures}; relative tolerance ${RES.tolerance}).` : "");
 }
