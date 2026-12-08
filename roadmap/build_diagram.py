@@ -28,19 +28,19 @@ KINDS = {"F": ("#F1EFE8", "#5F5E5A", "Shared"), "R": ("#E6F1FB", "#185FA5", "R p
 
 # id: (label, corner tag); the first letter of the id is its kind
 STEPS = {
-    "F1": ("Generate reference results from 0.99.1", ""),
-    "F2": ("Agree on data format; outline analysis format", ""),
-    "F3": ("Identify what pysceptre mirrors", ""),
-    "R3": ("Update sceptre to the formats and Bioc feedback", "R"),
-    "PA": ("Port analyses, QC, pairs, accessors and plots", "Py"),
-    "R8": ("Accelerate sceptre", "R"),
-    "N1": ("Update pipeline to the formats and new sceptre", "Nf"),
-    "RD": ("Update sceptre documentation in book", "R"),
-    "PB": ("Port import, data file and saving analyses", "Py"),
-    "P9": ("GPU for pysceptre", "Py"),
-    "ND": ("Add pipeline documentation to book", "Nf"),
-    "RB": ("Bioconductor submission", "R"),
-    "PD": ("Add pysceptre documentation to book", "Py"),
+    "F1": ("Record reference results from sceptre 0.99.1", ""),
+    "F2": ("Settle the data format, draft the analysis format", ""),
+    "F3": ("List what pysceptre mirrors", ""),
+    "R3": ("Move sceptre to the new formats; address Bioc review", "R"),
+    "PA": ("Port the in-memory workflow to pysceptre", "Py"),
+    "R8": ("Speed up fitting and resampling in sceptre", "R"),
+    "N1": ("Move the pipeline to the new formats and sceptre", "Nf"),
+    "RD": ("Update the book for the new sceptre", "R"),
+    "PB": ("Port the file-based functions to pysceptre", "Py"),
+    "P9": ("Add GPU support to pysceptre", "Py"),
+    "ND": ("Update the book's pipeline chapters", "Nf"),
+    "RB": ("Submit sceptre to Bioconductor", "R"),
+    "PD": ("Add pysceptre to the book", "Py"),
 }
 # id: the step's issue in sceptre-hub
 ISSUES = {"F2": 16, "F1": 17, "F3": 18, "R3": 19, "PA": 20, "RB": 21, "N1": 22,
@@ -96,7 +96,7 @@ CHANNEL = {("R8", "R3"): -0.85}
 TIMELINE = [("Dec 7–8", 0, 0), ("Dec 8–31", 1, 1), ("January", 2, 2), ("February", 3, 3)]
 
 W, H, PITCH, X0, ROWP = 230, 62, 310, 20, 88
-FONT, WRAP = 14, 27
+FONT, WRAP = 14, 30
 ARROW = "#666666"
 
 
