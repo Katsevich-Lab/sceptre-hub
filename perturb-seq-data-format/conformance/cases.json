@@ -48,6 +48,14 @@
     "what": "Counts compressed with gzip, which D11 allows"
   },
   {
+    "name": "valid/types_marked_mudata_in_lower_case.h5mu",
+    "kind": "screen",
+    "path": "conformance/valid/types_marked_mudata_in_lower_case.h5mu",
+    "expect": [],
+    "conforms": true,
+    "what": "The root's `encoding-type` is `mudata`, which D1.1 allows as well as `MuData`"
+  },
+  {
     "name": "valid/types_extra_modality_and_columns.h5mu",
     "kind": "screen",
     "path": "conformance/valid/types_extra_modality_and_columns.h5mu",
@@ -97,6 +105,16 @@
     ],
     "conforms": false,
     "what": "A text file with the right extension"
+  },
+  {
+    "name": "invalid/screens/marked_anndata.h5mu",
+    "kind": "screen",
+    "path": "conformance/invalid/screens/marked_anndata.h5mu",
+    "expect": [
+      "D1.1"
+    ],
+    "conforms": false,
+    "what": "The root's `encoding-type` is `anndata`, as in an `.h5ad` file"
   },
   {
     "name": "invalid/screens/no_grna_modality.h5mu",

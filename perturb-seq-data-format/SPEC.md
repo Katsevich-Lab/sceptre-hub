@@ -129,7 +129,7 @@ versions it was tested with:
 | What | Version |
 |---|---|
 | AnnData on-disk encodings, as found in the files: `dataframe`, `array`, `string-array`, `categorical` (each 0.2.0); `csc_matrix`, `dict` (each 0.1.0) | as written by anndata 0.13.4 (Python) and MuData 1.16.0 (R) |
-| MuData on-disk layout, `encoding-version` 0.1.0 | as written by mudata 0.4.1 (Python) and MuData 1.16.0 (R) |
+| MuData on-disk layout, `encoding-version` 0.1.0 | as written by mudata 0.4.1 and 0.4.2 (Python) and MuData 1.16.0 (R) |
 | HDF5 | as written by h5py 3.16.0 and rhdf5 2.56.0 |
 
 A later version of one of these libraries that writes a file differently does
@@ -166,7 +166,7 @@ are stored apart from it, and any number of them may refer to one file.
 
 | Rule | Kind | | Check |
 |---|---|---|---|
-| D1.1 | file | The data file MUST be an HDF5 file in the MuData layout, with the root attribute `encoding-type` equal to `MuData`. | V |
+| D1.1 | file | The data file MUST be an HDF5 file in the MuData layout, with the root attribute `encoding-type` equal to `MuData` or `mudata`. | V |
 | D1.2 | guidance | Every element MUST use an AnnData or MuData encoding as those projects specify it. This format defines names and restrictions, not encodings. | — |
 
 ### D2. Modalities

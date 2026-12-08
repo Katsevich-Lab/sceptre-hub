@@ -7,7 +7,9 @@ are fixed: nothing here regenerates them. Run from the folder that holds format/
 
 The valid files are written by R (copied from example/) and by Python (written
 here with perturb_seq_data.py). Every invalid file is a copy of a valid one with
-one thing changed.
+one thing changed. With mudata 0.4.1, anndata 0.13.4, pandas 3.1.1 and h5py
+3.16.0 it writes the committed files byte for byte. mudata 0.4.2 marks the files
+Python writes `mudata` rather than `MuData`, which D1.1 also allows.
 """
 
 import json
@@ -74,6 +76,12 @@ with h5py.File(gzip, "r+") as f:
         f["mod/rna/X"].create_dataset(name, data=values, compression="gzip")
         f[f"mod/rna/X/{name}"].attrs.update(attributes)
 case("screen", gzip, [], "Counts compressed with gzip, which D11 allows")
+
+lower_case = VALID / "types_marked_mudata_in_lower_case.h5mu"
+shutil.copy(types_r, lower_case)
+with h5py.File(lower_case, "r+") as f:
+    f.attrs["encoding-type"] = "mudata"
+case("screen", lower_case, [], "The root's `encoding-type` is `mudata`, which D1.1 allows as well as `MuData`")
 
 extra = VALID / "types_extra_modality_and_columns.h5mu"
 base = md.read_h5mu(types_py)
@@ -199,6 +207,8 @@ path = INVALID / "screens" / "not_hdf5.h5mu"
 path.parent.mkdir(parents=True)
 path.write_text("This is not an HDF5 file.\n")
 case("screen", path, ["D1.1"], "A text file with the right extension")
+broken_screen("marked_anndata", ["D1.1"], "The root's `encoding-type` is `anndata`, as in an `.h5ad` file",
+              lambda f: f.attrs.__setitem__("encoding-type", "anndata"))
 
 broken_screen("no_grna_modality", ["D2.1"], "The gRNA modality is named `guide`", lambda f: f.move("mod/grna", "mod/guide"))
 broken_screen("bad_modality_name", ["D2.2"], "A modality named `1rna`", lambda f: f.move("mod/rna", "mod/1rna"))

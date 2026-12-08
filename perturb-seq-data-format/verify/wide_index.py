@@ -35,7 +35,10 @@ with h5py.File(wide) as f, h5py.File(source) as g:
         results.add(f"written with the limit lowered, {modality} has 64-bit index arrays and 32-bit counts",
                     types == {"data": "int32", "indices": "int64", "indptr": "int64"}, f"{types}")
         adata, narrow = ad.io.read_elem(f[f"mod/{modality}"]), ad.io.read_elem(g[f"mod/{modality}"])
-        results.add(f"anndata reads {modality} with both index arrays 64-bit", (adata.X.indices.dtype, adata.X.indptr.dtype) == (np.int64, np.int64))
+        # in memory scipy picks the index type from the values, so it may be 32-bit
+        # here; what matters is one type for both arrays, which scanpy needs (D4)
+        results.add(f"anndata reads {modality} to one index type for both arrays", adata.X.indices.dtype == adata.X.indptr.dtype,
+                    f"{adata.X.indices.dtype}, {adata.X.indptr.dtype}")
         results.add(f"the counts of {modality} equal the 32-bit file's", (adata.X != narrow.X).nnz == 0)
         metrics = sc.pp.calculate_qc_metrics(adata, percent_top=None, log1p=False)[0]
         results.add(f"scanpy's total counts equal the stored n_umis, {modality}",

@@ -353,7 +353,8 @@ validate_screen <- function(file, index_limit = NULL) {
     }
     children <- function(path) listing[listing$group == paste0("/", sub("^/", "", path)), , drop = FALSE]
     read <- function(path) as.vector(rhdf5::h5read(file, path, bit64conversion = "double"))
-    if (!identical(as.vector(attribute("/", "encoding-type")), SCREEN_SPEC$root[["encoding-type"]])) log$add("D1.1", file, "The file is not marked as MuData.")
+    root <- as.vector(attribute("/", "encoding-type"))
+    if (!(is.character(root) && length(root) == 1 && root %in% unlist(SCREEN_SPEC$root[["encoding-type"]]))) log$add("D1.1", file, "The file is not marked as MuData.")
     if (!has("mod")) {
         log$add("D2.1", file, "The file has no modalities.")
         return(log$all())

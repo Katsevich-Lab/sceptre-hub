@@ -118,6 +118,8 @@ them, usually 16-bit (`bin/count_matrix_utils.py`); see D4.
 - **Alternatives.** A Zarr store; two `.h5ad` files; the `ondisc` `.odm` format; a folder of Parquet and matrix files.
 - **Why.** MuData is the scverse standard for one set of cells measured in several ways. Both languages open it with standard libraries *(measured)*. One file is easy to move and to publish. HDF5 allows one writer at a time, which costs nothing for a file written once.
 - **Locks in.** HDF5. Zarr suits cloud object storage better; AnnData defines the same encodings for Zarr, so a Zarr variant could be added later without changing anything else in this document. Public pysceptre's roadmap asks for Zarr *(verified, `docs/ROADMAP.md`)*; R's Zarr support was not tested.
+- **The root's `encoding-type`** *(Decided)*. Both `MuData` and `mudata` conform. mudata in Python writes `mudata`, in lower case like every AnnData encoding name ([scverse/mudata@2ce2c18](https://github.com/scverse/mudata/commit/2ce2c18a4c9ca65bfe89b127eb14c8d47cf9f29f)); MuData in R writes `MuData` *(verified, [`R/utils.R`](https://github.com/ilia-kats/MuData/blob/master/R/utils.R))*. Neither library's reader looks at the attribute: mudata 0.4.1 and 0.4.2 and MuData 1.16.0 each read a file with either spelling *(measured)*. Each writer here keeps what its library writes.
+  - **Rejected: one spelling from every writer.** One of the two writers would then edit the attribute after its library has written the file, a step of its own that every later writer would have to repeat, for a mark that no reader uses.
 - **IGVF.** The same container: one MuData `.h5mu` file, `inference_mudata.h5mu`. The two formats agree here.
 
 ### D2. Modalities: `grna`, plus one per thing measured — *Decided*
@@ -442,7 +444,7 @@ format's rationale](../sceptre-analysis-format/RATIONALE.md#suggested-changes-to
 | The introduction | `overview.qmd` | One page: the principles, the main choices with their reasons in short, an example file, how a file is read and written, and how the format is checked |
 | The reasons | this document | Why each rule is what it is |
 | Data-file definition | `spec/screen.json` | The structure of a data file as data: required groups, number types, encodings, allowed column kinds, required columns and metadata. Both validators read it |
-| Conformance files | `conformance/`, built by `verify/make_conformance.py` | 11 conforming files, written by R and by Python, and 43 that each break a rule, with the rules a validator must report. Five of the 43 store counts or index arrays in another number type, which a reader must still read (D4.4) |
+| Conformance files | `conformance/`, built by `verify/make_conformance.py` | 12 conforming files, written by R and by Python, and 44 that each break a rule, with the rules a validator must report. Five of the 44 store counts or index arrays in another number type, which a reader must still read (D4.4) |
 | Validator | `validate_screen()` in `format/perturb_seq_data.R` and `format/perturb_seq_data.py` | Checks a data file without building a package object, and reports every problem, not only the first |
 
 **Why define it this way.** Writing the schemas exposes ambiguities in the
@@ -503,7 +505,7 @@ the data and runs on the committed files with standard libraries only.
 Python, all passing:
 
 - the validators and readers on the conformance set. Both validators accept
-  all 11 conforming files and report exactly the expected rules for all 43
+  all 12 conforming files and report exactly the expected rules for all 44
   broken ones, the same in both languages. 36 rules are exercised by at least
   one broken file. One more is checked with no file: D11.1 (no filter other
   than gzip), because R cannot read a file compressed otherwise at all;

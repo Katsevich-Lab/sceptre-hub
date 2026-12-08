@@ -345,7 +345,8 @@ def validate_screen(file, index_limit=None) -> pd.DataFrame:
         log.add("D1.1", file, "is not an HDF5 file.")
         return log.all()
     with f:
-        if _encoding(f) != SCREEN_SPEC["root"]["encoding-type"]:
+        root = _encoding(f)
+        if not isinstance(root, str) or root not in SCREEN_SPEC["root"]["encoding-type"]:
             log.add("D1.1", file, "The file is not marked as MuData.")
         if "mod" not in f:
             log.add("D2.1", file, "The file has no modalities.")
