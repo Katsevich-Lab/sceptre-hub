@@ -13,7 +13,6 @@ says in what order and by when.
 | **One manual** | One manual that shows every step of the analysis in R, Python and the pipeline. | Must | End of February 2027 |
 | **Improved scalability** | The R package gets faster model fitting and resampling code, with unchanged results. pysceptre supports NVIDIA GPUs: the association test runs on one NVIDIA GPU, for data loaded in memory, as an optional install. | If capacity allows | End of February 2027 |
 | **MIT-licensed release** | sceptre, pysceptre and the pipeline released under the MIT license. | If capacity allows | March 10, 2027 |
-| **New methods** | New statistical methods, for example the saddlepoint approximation and pairwise QC. | Later | Not yet scheduled |
 
 ## Work plan
 
