@@ -22,7 +22,7 @@ step to one that cannot start without it: left to right, or straight up or down
 between two steps in the same month. Where no arrow forces it, left to right is
 still the intended order. The band at the bottom is a rough timeline, and a
 goal's target is the end of the month of its last step. Each step has an issue
-that says what it covers, when it is done and which goals it serves; see
-[the list of steps](https://github.com/Katsevich-Lab/sceptre-hub/issues?q=is%3Aissue%20label%3A%22work%20plan%22).
+that says what it covers, when it is done and which goals it serves, and the
+[work plan project](https://github.com/orgs/Katsevich-Lab/projects/10) lists them.
 
-![The work plan: steps, their dependencies and a rough timeline](roadmap/work-plan.svg)
+[The work plan is drawn on the SCEPTRE site.](https://katsevich-lab.github.io/sceptre-hub/roadmap.html#work-plan)

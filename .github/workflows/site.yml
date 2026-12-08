@@ -1,11 +1,12 @@
 # Builds the SCEPTRE site and publishes it with GitHub Pages: site/index.md,
-# ROADMAP.md with its work plan, the pysceptre mirror list, and from each format folder SPEC.md and RATIONALE.md, rendered as
+# ROADMAP.md with its work plan, drawn from the work plan issues, the pysceptre mirror list, and from each format folder SPEC.md and RATIONALE.md, rendered as
 # they are, and overview.qmd, which is run and reports the results of the
 # verification suites. The suites are not run here. Each format's own workflow
 # runs them and keeps their results, and this build starts when one of those
 # workflows finishes and takes the results of its latest finished run on Linux. A change
 # to the text of a format, which those workflows do not check, starts this build
-# directly. No HTML
+# directly, and so does a change to a work plan issue. Changes to an issue's
+# blocked-by links start no event, so the site is also built once a day. No HTML
 # of the site is committed.
 name: Site
 
@@ -32,11 +33,17 @@ on:
     workflows: ["Perturb-seq data file format", "sceptre analysis format"]
     types: [completed]
     branches: [main]
+  # the work plan is drawn from these issues; the build skips other issues
+  issues:
+    types: [opened, edited, closed, reopened, deleted, labeled, unlabeled, milestoned, demilestoned]
+  schedule:
+    - cron: "17 6 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
   actions: read
+  issues: read
   pages: write
   id-token: write
 
@@ -47,6 +54,8 @@ concurrency:
 
 jobs:
   build:
+    # an issue outside the work plan changes nothing on the site
+    if: github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'work plan') || github.event.label.name == 'work plan'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -113,6 +122,8 @@ jobs:
           fetch perturb-seq-data-format results-ubuntu-latest || perturb-seq-data-format/verify/run.sh
           fetch sceptre-analysis-format results-format-ubuntu-latest results-writers-ubuntu-latest || sceptre-analysis-format/verify/run.sh
       - name: Build the site
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: SCEPTRE_FORMAT_PYTHON="$(command -v python)" site/build.sh
       - uses: actions/upload-pages-artifact@v3
         with:

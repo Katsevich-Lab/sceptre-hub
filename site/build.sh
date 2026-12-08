@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the SCEPTRE site in site/_site: a home page, the roadmap, under
 # file-formats/ the two formats, and the pysceptre mirror list. The sources are
-# index.md here, ROADMAP.md with the work plan drawn by roadmap/build_diagram.py,
+# index.md here, ROADMAP.md with the work plan drawn by roadmap/build_diagram.py
+# from its issues on GitHub (which needs gh, signed in),
 # the files of the two format folders: SPEC.md and RATIONALE.md, rendered as
 # they are, and overview.qmd, which is run, and the mirror list in
 # pysceptre-mirror/. The folders are copied to a work folder and rendered there
@@ -24,21 +25,20 @@ cp _quarto.yml index.md rules.lua site.css _work/
 mkdir _work/file-formats
 cp file-formats.md _work/file-formats/index.md
 # the roadmap: its heading becomes the page title, the page is full width for
-# its tables and work plan, the work plan is drawn as an HTML block whose steps
-# show their details and open their issues, and its links to the format folders
-# and the mirror list go to their pages
+# its tables and work plan, the link to the work plan becomes the drawing, an
+# HTML block whose steps show their details and open their issues, and its
+# links to the format folders and the mirror list go to their pages
 [ "$(head -n 1 ../ROADMAP.md)" = "# SCEPTRE roadmap" ] || { echo "ROADMAP.md does not start with its heading." >&2; exit 1; }
-python3 ../roadmap/build_diagram.py --svg _work/work-plan.svg --fragment _work/work-plan.html
-cmp -s _work/work-plan.svg ../roadmap/work-plan.svg || { echo "roadmap/work-plan.svg is out of date: run python3 roadmap/build_diagram.py." >&2; exit 1; }
+python3 ../roadmap/build_diagram.py --fragment _work/work-plan.html
 { printf '```{=html}\n'; cat _work/work-plan.html; printf '```\n'; } > _work/work-plan.block
-grep -q '^!\[The work plan' ../ROADMAP.md || { echo "ROADMAP.md does not show the work plan." >&2; exit 1; }
+grep -q '^\[The work plan is drawn' ../ROADMAP.md || { echo "ROADMAP.md does not link to the work plan." >&2; exit 1; }
 printf -- '---\ntitle: Roadmap\npage-layout: full\ntoc: false\n---\n' > _work/roadmap.qmd
 sed -e '1d' \
-    -e '/^!\[The work plan/{r _work/work-plan.block' -e 'd;}' \
+    -e '/^\[The work plan is drawn/{r _work/work-plan.block' -e 'd;}' \
     -e 's#(perturb-seq-data-format/)#(file-formats/perturb-seq-data-format/overview.qmd)#g' \
     -e 's#(sceptre-analysis-format/)#(file-formats/sceptre-analysis-format/overview.qmd)#g' \
     -e 's#(pysceptre-mirror/)#(pysceptre-mirror/overview.qmd)#g' ../ROADMAP.md >> _work/roadmap.qmd
-rm _work/work-plan.svg _work/work-plan.html _work/work-plan.block
+rm _work/work-plan.html _work/work-plan.block
 for format in perturb-seq-data-format sceptre-analysis-format; do
     if [ ! -d "../$format/verify/out/results" ]; then
         echo "Run $format/verify/run.sh first: the overview reports its results." >&2
