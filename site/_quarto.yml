@@ -12,6 +12,7 @@ project:
     - file-formats/sceptre-analysis-format/overview.qmd
     - file-formats/sceptre-analysis-format/SPEC.md
     - file-formats/sceptre-analysis-format/RATIONALE.md
+    - pysceptre-mirror/overview.qmd
 
 website:
   title: "SCEPTRE"
@@ -51,6 +52,8 @@ website:
                     href: file-formats/sceptre-analysis-format/SPEC.md
                   - text: Rationale
                     href: file-formats/sceptre-analysis-format/RATIONALE.md
+          - text: What pysceptre mirrors
+            href: pysceptre-mirror/overview.qmd
 
 from: markdown+gfm_auto_identifiers
 execute:

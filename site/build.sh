@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the SCEPTRE site in site/_site: a home page, the roadmap, the core
-# analysis and, under file-formats/, the two formats. The sources are index.md
+# analysis, under file-formats/ the two formats, and the pysceptre mirror list. The sources are index.md
 # here, ROADMAP.md, CORE.md, and
 # the files of the two format folders: SPEC.md and RATIONALE.md, rendered as
 # they are, and overview.qmd, which is run. The folders are copied to a work
@@ -54,6 +54,9 @@ for format in perturb-seq-data-format sceptre-analysis-format; do
     sed -i.bak "s/{{version $format}}/$label/" _work/file-formats/index.md
 done
 rm _work/file-formats/index.md.bak
+# the mirror list: its page shows mirror.json and the latest signature check
+(cd ../pysceptre-mirror && tar -cf - --exclude ./mirror-data.js .) | (mkdir _work/pysceptre-mirror && cd _work/pysceptre-mirror && tar -xf -)
+python3 ../pysceptre-mirror/build_page_data.py --out _work/pysceptre-mirror/mirror-data.js
 quarto render _work
 mv _work/_site _site
 rm -rf _work

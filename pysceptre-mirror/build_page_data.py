@@ -1,8 +1,8 @@
-"""Build mirror.html, a browsable view of the mirror list, from mirror.json and a check report.
+"""Write mirror-data.js, the data of the site's mirror list page, from mirror.json and a check report.
 
-Usage: python3 build_page.py [--report report-v0.6.0.txt] [--out mirror.html]
+Usage: python3 build_page_data.py [--report report-v0.6.0.txt] [--out mirror-data.js]
 
-Standard library only. The page is one self-contained HTML file with the data embedded.
+Standard library only. site/build.sh runs it; overview.qmd and mirror.js show the data.
 """
 
 import argparse
@@ -11,7 +11,6 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TEMPLATE = HERE / "page-template.html"
 
 SECTIONS = {
     "MISSING": "missing",
@@ -54,7 +53,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mirror", default=str(HERE / "mirror.json"))
     parser.add_argument("--report", default=str(HERE / "report-v0.6.0.txt"))
-    parser.add_argument("--out", default=str(HERE / "mirror.html"))
+    parser.add_argument("--out", default=str(HERE / "mirror-data.js"))
     args = parser.parse_args(argv)
 
     mirror = json.loads(Path(args.mirror).read_text())
@@ -65,8 +64,7 @@ def main(argv=None):
                    "file": Path(args.report).name},
     }
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
-    page = TEMPLATE.read_text().replace("/*DATA*/null", payload)
-    Path(args.out).write_text(page)
+    Path(args.out).write_text(f"window.MIRROR = {payload};\n")
     print(f"wrote {args.out}")
 
 

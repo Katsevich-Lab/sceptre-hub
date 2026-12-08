@@ -1,5 +1,5 @@
 # Builds the SCEPTRE site and publishes it with GitHub Pages: site/index.md,
-# ROADMAP.md, CORE.md, and from each format folder SPEC.md and RATIONALE.md, rendered as
+# ROADMAP.md, CORE.md, the pysceptre mirror list, and from each format folder SPEC.md and RATIONALE.md, rendered as
 # they are, and overview.qmd, which is run and reports the results of the
 # verification suites. The suites are not run here. Each format's own workflow
 # runs them and keeps their results, and this build starts when one of those
@@ -26,6 +26,7 @@ on:
       - "sceptre-analysis-format/RATIONALE.md"
       - "sceptre-analysis-format/overview.qmd"
       - "sceptre-analysis-format/analysis_overview.py"
+      - "pysceptre-mirror/**"
       - ".github/workflows/site.yml"
   workflow_run:
     workflows: ["Perturb-seq data file format", "sceptre analysis format"]

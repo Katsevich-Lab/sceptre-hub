@@ -1,0 +1,91 @@
+---
+title: "What pysceptre mirrors"
+page-layout: full
+toc: false
+css: mirror.css
+resources:
+  - mirror-data.js
+  - mirror.js
+---
+
+pysceptre ports the functions that sceptre exports, with the same names,
+arguments, defaults and results. This page lists each one with its Python
+signature and shows how far pysceptre has got.
+
+```{=html}
+<div id="mirror-figs" class="mirror-figs"></div>
+```
+
+## All functions at a glance
+
+Group 1 can be ported now, against sceptre 0.99.1. Group 2 waits for the R
+update that adds the data file and saving analyses. Click a function to see its
+signatures.
+
+```{=html}
+<div id="mirror-map" class="mirror-map"></div>
+<div id="mirror-legend" class="mirror-legend"></div>
+```
+
+## Functions {#functions}
+
+```{=html}
+<div class="mirror-bar">
+  <input type="search" id="mirror-q" class="form-control" placeholder="Search a function or argument" aria-label="Search a function or argument">
+  <div class="btn-group btn-group-sm flex-wrap" id="mirror-fgroup" role="group" aria-label="Group"></div>
+  <div class="btn-group btn-group-sm flex-wrap" id="mirror-fstatus" role="group" aria-label="Status"></div>
+  <div class="form-check form-switch mb-0">
+    <input class="form-check-input" type="checkbox" role="switch" id="mirror-fopen">
+    <label class="form-check-label" for="mirror-fopen">Open calls only</label>
+  </div>
+  <span class="mirror-count" id="mirror-count"></span>
+</div>
+<div id="mirror-list"></div>
+```
+
+## Open judgment calls
+
+These choices are for the pysceptre maintainer to confirm.
+
+```{=html}
+<ul class="mirror-calls" id="mirror-calls"></ul>
+```
+
+## How R becomes Python
+
+| R | Python |
+|---|---|
+| `data.frame` | pandas `DataFrame` |
+| `dgCMatrix` | `scipy.sparse` matrix |
+| `SingleCellExperiment` | `MuData` |
+| `NULL`, `TRUE`, `FALSE` | `None`, `True`, `False` |
+| `c(a, b)` | tuple or list |
+| `tempdir()` as a default | `None`, with a temporary directory chosen at run time |
+| `parallel`, `n_processors`, `BPPARAM` | one `n_jobs` |
+| `...` | `**kwargs` |
+| S4 `print` and `plot` methods | `__repr__` and `plot` on the sceptre object class |
+
+Functions that only pysceptre has are the Python maintainer's call, and the
+check does not cover them. In pysceptre v0.6.0 they are:
+<span id="mirror-extras"></span>.
+
+## Where this comes from
+
+The list is
+[`mirror.json`](https://github.com/Katsevich-Lab/sceptre-hub/blob/main/pysceptre-mirror/mirror.json),
+built from the sceptre 0.99.1 API and the decisions in
+[`exceptions.json`](https://github.com/Katsevich-Lab/sceptre-hub/blob/main/pysceptre-mirror/exceptions.json).
+Group 2 signatures come from the planned R update and are not final. The
+pysceptre column is the report of
+[`check_signatures.py`](https://github.com/Katsevich-Lab/sceptre-hub/blob/main/pysceptre-mirror/check_signatures.py),
+which compares an installed pysceptre with the list:
+
+```bash
+python3 pysceptre-mirror/check_signatures.py --group 1
+```
+
+```{=html}
+<p class="mirror-source" id="mirror-source"></p>
+<script src="mirror-data.js"></script>
+<script src="mirror.js"></script>
+```

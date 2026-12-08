@@ -30,7 +30,8 @@ information only.
 | `api-snapshot-0.99.1.R` | The sceptre 0.99.1 API snapshot: exports, formals with deparsed defaults, S4 methods. |
 | `check_signatures.py` | Compares pysceptre's signatures with `mirror.json`. Standard library only. |
 | `report-v0.6.0.txt` | The group-1 report for pysceptre v0.6.0. |
-| `build_page.py`, `page-template.html` | Build `mirror.html`, a page for people to browse the list: `python3 build_page.py`. The page is generated, not committed. |
+| `overview.qmd`, `mirror.js`, `mirror.css` | The site's page for browsing the list. |
+| `build_page_data.py` | Writes `mirror-data.js`, the page's data, from `mirror.json` and the report. `site/build.sh` runs it; the file is not committed. |
 
 In `mirror.json`, each function has `r_arguments` (every R argument with its R
 default, status and group) and `python_parameters` (the Python signature the
