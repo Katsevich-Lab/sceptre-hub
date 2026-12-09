@@ -36,12 +36,10 @@ def cell(value) -> str:
     return str(value)
 
 
-def rows(frame: pd.DataFrame, index_name=None) -> str:
-    """The first rows of a table."""
+def rows(frame: pd.DataFrame) -> str:
+    """The first rows of a table, with their index shown as row labels."""
     head = frame.head(ROWS)
-    if index_name is not None:
-        head = head.rename_axis(index_name).reset_index()
-    body = head.map(cell).to_html(index=False, border=0, classes="rows", escape=True)
+    body = head.map(cell).to_html(index=True, border=0, classes="rows", escape=True)
     more = f"<p class='more'>… {n(len(frame) - len(head), 'more row')}</p>" if len(frame) > len(head) else ""
     return body + more
 
@@ -95,14 +93,14 @@ def screen_tree() -> str:
             shape = f"{n(counts.shape[0], 'cell')} × {n(counts.shape[1], 'gRNA' if grna else 'feature')}"
             children.append(branch(f"mod/{name}", says["grna_modality" if grna else "modality"], shape, [
                 leaf("X", says["counts"], n(counts.nnz, "nonzero count"),
-                     "<p class='more'>The first cells and features:</p>" + rows(corner, "cell") + "<p class='more'>…</p>", 2),
+                     "<p class='more'>The first cells and features:</p>" + rows(corner) + "<p class='more'>…</p>", 2),
                 leaf("obs", says["cell_table"], f"{n(len(obs), 'row')} × {n(obs.shape[1], 'column')}",
-                     columns(in_every_modality, obs.columns) + rows(obs, "cell"), 2),
+                     columns(in_every_modality, obs.columns) + rows(obs), 2),
                 leaf("var", says["grna_table" if grna else "feature_table"], f"{n(len(var), 'row')} × {n(var.shape[1], 'column')}",
-                     (columns(in_grna_table, var.columns) if grna else "") + rows(var, "gRNA" if grna else "feature"), 2),
+                     (columns(in_grna_table, var.columns) if grna else "") + rows(var), 2),
             ], 1))
         shared = ad.io.read_elem(f["obs"])
-        children.append(leaf("obs", says["shared_cell_table"], f"{n(len(shared), 'row')} × {n(shared.shape[1], 'column')}", rows(shared, "cell"), 1))
+        children.append(leaf("obs", says["shared_cell_table"], f"{n(len(shared), 'row')} × {n(shared.shape[1], 'column')}", rows(shared), 1))
         entries = screen_spec["metadata"]["entries"]
         stamp = {k: ad.io.read_elem(f[f"uns/{k}"]) for k in entries if k in f["uns"]}
         values = pd.DataFrame([{"entry": k, "value": str(v), "meaning": entries.get(k, {}).get("description", "")} for k, v in stamp.items()])

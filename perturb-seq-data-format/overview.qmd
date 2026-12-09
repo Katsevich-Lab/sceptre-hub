@@ -180,8 +180,8 @@ The modality names `rna` and `grna`, and the columns `grna_target`, `target_chr`
 
 The tree below is a real data file, `example/highmoi/screen.h5mu`: sceptre's
 high-MOI example data, with 500 cells, 100 genes and 60 gRNAs. Open a group to
-see what is in it, and an entry to see its first rows. The descriptions are
-read from the specification's own files.
+see what is in it, and an entry to see its first rows. The bold labels on the
+left identify the rows. The descriptions come from the specification.
 
 ```{python}
 #| echo: false
