@@ -29,7 +29,6 @@ from common import OUT, Results
 
 FORMULA = "~log(rna_n_umis) + batch"
 QC_COLUMNS = ["grna_target", "response_id", "n_nonzero_trt", "n_nonzero_cntrl", "pass_qc"]
-TERMS = ["(Intercept)", "log(rna_n_umis)", "batchb1"]
 SETTINGS = {"moi": "high", "formula": FORMULA, "side": "both", "resampling_mechanism": "permutations", "resampling_approximation": "skew_normal",
             "control_group": "complement", "grna_integration_strategy": "union", "B1": 499, "B2": 4999, "B3": 0,
             "multiple_testing_method": "BH", "multiple_testing_alpha": 0.1}
@@ -67,18 +66,18 @@ def write_all(inputs, folder, language):
     pairs = pd.DataFrame(inputs["pairs"], columns=["grna_target", "response_id"]).astype(object)
     none = pairs.iloc[:0]
     results = pd.DataFrame(inputs["results"]).astype({"n_nonzero_trt": "int32", "n_nonzero_cntrl": "int32"})
-    sf.write_stage(analysis, "parameters", {"settings": SETTINGS, "design": {"terms": TERMS}},
-                   {"parameters/discovery_pairs": pairs, "parameters/positive_control_pairs": none}, provenance)
-    sf.write_stage(analysis, "assignment", {"settings": {"method": "thresholding", "hyperparameters": {"threshold": 5}}},
-                   {"assignment/assignments": pd.DataFrame(inputs["assignments"], columns=["grna_id", "cell_id"]).astype(object)}, provenance)
-    sf.write_stage(analysis, "qc", {"settings": {"response_n_umis_range": [0.01, 0.99], "response_n_nonzero_range": [0.01, 0.99],
+    sf.write_stage(analysis, "set_analysis_parameters", {"settings": SETTINGS},
+                   {"set_analysis_parameters/discovery_pairs": pairs, "set_analysis_parameters/positive_control_pairs": none}, provenance)
+    sf.write_stage(analysis, "assign_grnas", {"settings": {"method": "thresholding", "hyperparameters": {"threshold": 5}}},
+                   {"assign_grnas/assignments": sf.calls_from_pairs(cells, inputs["grnas"], pd.DataFrame(inputs["assignments"], columns=["grna_id", "cell_id"]))}, provenance)
+    sf.write_stage(analysis, "run_qc", {"settings": {"response_n_umis_range": [0.01, 0.99], "response_n_nonzero_range": [0.01, 0.99],
                                                  "p_mito_threshold": 0.2, "n_nonzero_trt_thresh": 7, "n_nonzero_cntrl_thresh": 7, "B3": 0}},
-                   {"qc/cells": pd.DataFrame({"cell_id": np.array(cells, dtype=object), "in_use": inputs["in_use"]}),
-                    "qc/discovery_pair_qc": results[QC_COLUMNS],
-                    "qc/positive_control_pair_qc": results[QC_COLUMNS].iloc[:0]}, provenance)
+                   {"run_qc/cells": pd.DataFrame({"cell_id": np.array(cells, dtype=object), "in_use": inputs["in_use"]}),
+                    "run_qc/discovery_pair_qc": results[QC_COLUMNS],
+                    "run_qc/positive_control_pair_qc": results[QC_COLUMNS].iloc[:0]}, provenance)
     called = [r["p_value"] for r in inputs["results"] if r["p_value"] is not None and r["p_value"] < 0.2]
-    sf.write_stage(analysis, "discovery", {"settings": {}, "significance_threshold": max(called) if called else None},
-                   {"discovery/results": results.astype({"p_value": float, "fold_change": float, "se_fold_change": float, "log_2_fold_change": float})}, provenance)
+    sf.write_stage(analysis, "run_discovery_analysis", {"settings": {}, "significance_threshold": max(called) if called else None},
+                   {"run_discovery_analysis/results": results.astype({"p_value": float, "fold_change": float, "se_fold_change": float, "log_2_fold_change": float})}, provenance)
     in_use = [c for c, keep in zip(cells, inputs["in_use"]) if keep]
     sf.write_fits(analysis, pd.DataFrame(inputs["fits"]), {"screen_id": inputs["id"], "formula": FORMULA, "cells_in_use_sha256": sf.sha256_ids(in_use), "control_group": "complement"})
 
@@ -142,6 +141,12 @@ if __name__ == "__main__":
             x, y = pq.read_table(r_folder / name), pq.read_table(py_folder / name)
             same = x.column_names == y.column_names and [str(t) for t in x.schema.types] == [str(t) for t in y.schema.types] and x.to_pylist() == y.to_pylist()
             results.add(f"{seed}: {name} has the same columns, types and rows", bool(same), f"{x.schema} / {y.schema}" if not same else "")
+        for label, rhs in (("reference", "~log(rna_n_umis + 1) + batch"), ("full", "~0 + batch + log(rna_n_umis + 1)")):
+            frame = sf.model_columns(py_file, "rna", rhs, None)
+            matrix = sf.design_matrix(rhs, frame)
+            expected = json.loads((folder / f"design-{label}.json").read_text())
+            results.add(f"{seed}: formula {rhs} gives identical columns and equal values in R and Python",
+                        list(matrix) == expected["columns"] and np.allclose(matrix, expected["values"], atol=1e-14, rtol=1e-14))
         fits = lambda f: [(r.response_id, [float(v) for v in r.coefficients], float(r.theta)) for r in sf.read_fits(f)["table"].itertuples()]
         results.add(f"{seed}: fit cache has the same rows, to the last bit", fits(r_folder) == fits(py_folder))
         for stage in sf.STAGES:
@@ -168,12 +173,18 @@ if __name__ == "__main__":
                     list(back["grna"].var["grna_target"]) == inputs["grna_target"] and starts == inputs["target_start"]
                     and [None if v is None or pd.isna(v) else v for v in back["grna"].var["target_chr"]] == inputs["target_chr"])
         saved = sf.read_analysis(r_folder)
-        got = saved["tables"]["discovery/results"]
+        got = saved["tables"]["run_discovery_analysis/results"]
         want = pd.DataFrame(inputs["results"]).sort_values(["grna_target", "response_id"], key=lambda s: s.map(lambda v: v.encode())).reset_index(drop=True)
         equal = all(
             [None if pd.isna(v) else v for v in got[c]] == [None if v is None or (isinstance(v, float) and np.isnan(v)) else v for v in want[c]]
             for c in ("grna_target", "response_id", "pass_qc", "p_value", "fold_change", "se_fold_change", "log_2_fold_change"))
         results.add(f"{seed}: results read from {A}'s analysis equal the source, to the last bit", bool(equal))
+        calls = saved["tables"]["assign_grnas/assignments"]
+        row, col = calls.X.nonzero()
         results.add(f"{seed}: assignments read from {A}'s analysis equal the source",
-                    sorted(map(list, saved["tables"]["assignment/assignments"][["grna_id", "cell_id"]].itertuples(index=False))) == sorted(inputs["assignments"]))
+                    sorted(map(list, zip(calls.var_names[col], calls.obs_names[row]))) == sorted(inputs["assignments"]))
+    empty = sf.read_calls("verify/out/empty-r.h5ad")
+    results.add("R's empty singleton assignment matrix keeps its labels and Boolean flag",
+                list(empty.obs_names) == ["cell"] and list(empty.var_names) == ["guide"]
+                and empty.X.nnz == 0 and empty.obs["assignment_flagged"].tolist() == [True])
     results.save()

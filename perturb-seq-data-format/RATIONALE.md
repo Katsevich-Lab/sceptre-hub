@@ -76,7 +76,7 @@ earlier principle wins.
 | 1 | **The same file for R and Python.** | Screens are analysed in both languages, and what a file means should not depend on which language wrote or read it. | Only encodings that both languages read *and* write correctly today are allowed; that subset was measured, not assumed (the measurements are in Appendix A of this document). Both languages read the file with standard libraries, so the format has no reader of its own. |
 | 2 | **Data only: nothing in the file depends on an analysis.** | One dataset is analysed many times, with different settings. The data is large and fixed at import; an analysis is small and gets redone. Anything in the file that depended on an analysis choice would fit one analysis only, or force the file to be rewritten. | The file holds no assignments, no quality-control flags and no grouping of gRNAs (D8.5, D12). Counts are stored per gRNA, and are never summed over the gRNAs that one vector delivers together (D8.9): combining them is a step of an analysis. There is no label for low or high multiplicity of infection, which is a choice about how to analyse a screen (D10). No modality is named for a role such as "response": which one an analysis tests is that analysis's choice (D2). Covariates that a user supplies for an analysis, such as a score, a cluster or a cell-type label that some method computed, are part of that analysis and are saved with it, not in the data file (D12.3). The file is written once and software that analyses it does not modify it (D12.2). |
 | 3 | **It belongs to no tool.** | The format is meant to be adopted by tools other than sceptre. A file that many tools read and write cannot carry one tool's name or assumptions, and data outlives the tool that imported it. | The format is a set of names and rules on a standard MuData file. Its own entries sit at the top level of `uns`, under no tool's name (D10). Entries, modalities and columns that other tools add are left alone (D10.2, D2). The validator needs no analysis tool. |
-| 4 | **Every cell and feature has an identifier.** | Other files refer to the cells and features of a data file: analyses, annotations, results. A row number means something only for one file in one order, and R counts from 1 where Python counts from 0. | Cell identifiers are unique, and feature identifiers are unique across the modalities of a file (D9.1, D9.2). Cells without barcodes are given identifiers, which are stored (D9.3). The gRNA table gives each gRNA's target, and its vector where there is one, by name. |
+| 4 | **Every cell and feature has an identifier.** | Other files refer to the cells and features of a data file: analyses, annotations, results. A row number means something only for one file in one order, and R counts from 1 where Python counts from 0. | Cell identifiers are unique, and feature identifiers are unique within each modality (D9.1, D9.2). Cells without barcodes are given identifiers, which are stored (D9.3). The gRNA table gives each gRNA's target, and its vector where there is one, by name. |
 | 5 | **Existing conventions before invented ones.** | An existing format comes with readers, tools and users. An invented encoding needs code in two languages and has no other reader. | AnnData and MuData encodings are used as specified. The format adds names and rules, not encodings. Target positions follow the convention of GTF files (D8.10). |
 | 6 | **Readers ignore what they do not know.** | The format will grow, and files outlive the code that wrote them. Older software has to keep working on newer files where it can, and fail cleanly where it cannot. | Columns, modalities and entries that do not change the meaning of what is already there can be added with a minor version (D10). Software refuses a file of a major version it does not know (D10.3). |
 | 7 | **What follows from other stored values is not stored.** | Two copies of one fact can disagree, and the file then does not say which is right. | There are no logarithms or percentages of stored columns, and no per-cell top gRNA (D6). The exception is a value that nearly every analysis needs and that takes a full pass over the counts to recompute: `n_umis`, `n_nonzero` and `p_mito` may be stored, and a writer should store the first two (D6). |
@@ -249,7 +249,7 @@ them, usually 16-bit (`bin/count_matrix_utils.py`); see D4.
 
 ### D9. Identifiers — *Adopted*
 
-- **Decision.** Every cell and every feature has a unique text identifier. Feature identifiers are unique across all modalities of a file, so no table needs a modality column.
+- **Decision.** Every cell and every feature has a unique text identifier. Feature IDs are unique within a modality. RNA and gene activity may share Ensembl IDs. The selected modality and the feature index together identify the measurement.
 - **Why.** Principle 4. Cell identifiers are also load-bearing for results: R's current random-number protocol keys each cell's draws on its identifier *(verified, `R/rng_v2.R`)*.
 - **Screens without barcodes.** The writer assigns the positions `"1"`, `"2"`, ... as identifiers and stores them, as R does in memory today *(verified)*. Because identifiers affect results, they are fixed in the file, so both languages see the same ones.
 - **No line feeds.** An identifier must not contain a line feed, so that a list of identifiers joined by line feeds is unambiguous. The sceptre analysis format hashes such a list to link an analysis to its data (A1 there).
@@ -342,7 +342,7 @@ the top of this document.
 | Matrix layout | Compressed by cell | Compressed by feature | This format: one gene is one read, with no chunk files | D3 |
 | Count type | Smallest unsigned type that fits | Fixed 32-bit | A close call; kept for a type that never depends on the data | D4 |
 | gRNA annotation | Type, spacer, gRNA and target positions, target key | Target, target position, and optionally the type, with IGVF's four values | **IGVF** for the spacer and the gRNA's own position, which are planned | D8, [planned additions](#planned-additions-to-the-format) |
-| Gene annotation | Symbol, position, mitochondrial and ribosomal flags | Unspecified | **IGVF.** Planned | [planned additions](#planned-additions-to-the-format) |
+| Gene annotation | Symbol, position, mitochondrial and ribosomal flags | Optional `gene_name` for symbols | IGVF also defines positions and flags | [planned additions](#planned-additions-to-the-format) |
 | Reference genome | Build per gRNA; annotation file hash in the manifest | One build for the file, required when the gRNA table has positions; no annotation hash | **IGVF** for the annotation hash, which is planned | D8, D10 |
 | Other modalities | Optional `hashing` | Any number, under free names | Taken from IGVF | D2 |
 | Names | `gene`, `guide`, `intended_target_name` | `rna`, `grna`, `grna_target` | Neither is a standard. An importer maps one to the other | D2 |
@@ -408,7 +408,7 @@ reader can safely ignore it, **major** if it could misread the file.
 |---|---|---|---|
 | Spacer sequence and PAM | gRNA table | Known at import and not derivable, like the entries of D10, but they serve guide design and reanalysis, not reading results | minor |
 | The gRNA's own position and strand | gRNA table | sceptre does not read it | minor |
-| Gene symbol, gene position, mitochondrial flag | Feature table of the measured modality | The flag would record which genes `p_mito` counted; it needs the importers to keep it | minor |
+| Gene position, mitochondrial flag | Feature table of the measured modality | The flag would record which genes `p_mito` counted; it needs the importers to keep it | minor |
 | A hash of the gene annotation used | File metadata | The genome build is recorded now (D10); the annotation is not | minor |
 | How the gRNAs were captured (IGVF's `capture_method`) | File metadata | sceptre does not use it | minor |
 | A declared type for each modality, beside its name | File metadata | No dataset needs it yet | minor |
@@ -510,7 +510,7 @@ Python, all passing:
   one broken file. One more is checked with no file: D11.1 (no filter other
   than gzip), because R cannot read a file compressed otherwise at all;
 - an encoding matrix: each kind of value written by each language's standard
-  libraries and read by the other's;
+  libraries and read by the other's. The overview counts the four supported encodings in each direction. The suite records reader behavior on excluded encodings so maintainers can revisit a restriction when libraries change;
 - readers written elsewhere: anndata, scanpy, HDF5Array;
 - the 64-bit branch of the index type, with the limit lowered (D4);
 - what a writer does beyond producing a conforming file: a copy keeps the

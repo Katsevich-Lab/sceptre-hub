@@ -41,5 +41,4 @@ changelog, CI, releases and implementation issues.
 
 ## Status
 
-Phase 1 of the [roadmap](ROADMAP.md) is in progress. The two formats are drafts
-(version 0.1) and have not been reviewed.
+Phase 1 of the [roadmap](ROADMAP.md) is in progress. Both file formats are at draft 0.1.

@@ -1,9 +1,8 @@
 # Builds the SCEPTRE site and publishes it with GitHub Pages: site/index.md,
 # ROADMAP.md with its work plan, drawn from the work plan issues, the pysceptre mirror list, and from each format folder SPEC.md and RATIONALE.md, rendered as
 # they are, and overview.qmd, which is run and reports the results of the
-# verification suites. The suites are not run here. Each format's own workflow
-# runs them and keeps their results, and this build starts when one of those
-# workflows finishes and takes the results of its latest finished run on Linux. A change
+# verification suites. The build uses successful Linux artifacts from its checked-out
+# commit when available and runs the corresponding suite otherwise. A change
 # to the text of a format, which those workflows do not check, starts this build
 # directly, and so does a change to a work plan issue. Changes to an issue's
 # blocked-by links start no event, so the site is also built once a day. No HTML
@@ -86,6 +85,7 @@ jobs:
             any::jsonvalidate
             any::arrow
             any::Matrix
+            bioc::anndataR
             bioc::MuData
             bioc::rhdf5
             bioc::HDF5Array
@@ -96,15 +96,14 @@ jobs:
             any::reticulate
             github::Katsevich-Lab/sceptre@20c33349c2c5a0df66589e37f67238e67c53bcb0
       - uses: quarto-dev/quarto-actions/setup@v2
-      # The results of each format's latest finished checks that kept any. If
-      # none can be had, the suite is run here.
       - name: Results of the verification suites
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          revision=$(git rev-parse HEAD)
           fetch() {
             workflow="$1"; shift
-            for run in $(gh run list --workflow "$workflow.yml" --branch main --status completed --limit 10 --json databaseId --jq '.[].databaseId'); do
+            for run in $(gh run list --workflow "$workflow.yml" --branch main --commit "$revision" --status success --limit 10 --json databaseId --jq '.[].databaseId'); do
               rm -rf fetched "$workflow/verify/out/results" "$workflow"/conformance/results-*.json
               got=yes
               for artifact in "$@"; do
@@ -115,7 +114,7 @@ jobs:
               if [ "$got" = yes ]; then
                 for artifact in "$@"; do cp -R "fetched/$artifact/." "$workflow/"; done
                 rm -rf fetched
-                echo "$workflow: results of run $run"
+                echo "$workflow: results of run $run for $revision"
                 return 0
               fi
             done

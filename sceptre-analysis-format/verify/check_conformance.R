@@ -18,9 +18,15 @@ for (case in cases) {
         fits <- fmt_read_fits(case$path, case$fits_for$identity)
         result$fits_as_expected <- !is.null(fits) && nrow(fits$table) == case$fits_for$rows
     }
+    if ("linked_fit_hash" %in% names(case)) {
+        linked <- fmt_read_analysis(case$path, case$screen)
+        result$fits_as_expected <- !isFALSE(result$fits_as_expected) &&
+            identical(!is.null(linked$tables[[FITS]]), !is.null(case$linked_fit_hash)) &&
+            identical(linked$fits_identity$cells_in_use_sha256, case$linked_fit_hash)
+    }
     if (isTRUE(case$reader_refuses)) {
         result$reader_refused <- tryCatch({
-            fmt_read_analysis(case$path)
+            fmt_read_analysis(case$path, case$screen)
             FALSE
         }, error = function(e) TRUE)
         rhdf5::h5closeAll()

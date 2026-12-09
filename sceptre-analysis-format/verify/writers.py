@@ -22,12 +22,12 @@ with tempfile.TemporaryDirectory() as folder:
     retry = Path(folder) / "analysis"
     shutil.copytree("conformance/valid/analyses/left_sided_written_by_python", retry)
     saved = sf.read_analysis(retry)
-    sf.clear_stage(retry, "assignment")
-    (retry / "assignment").mkdir()
-    shutil.copy("conformance/valid/analyses/left_sided_written_by_python/qc/cells.parquet", retry / "assignment/flagged_cells.parquet")
-    record = saved["stages"]["assignment"]
-    sf.write_stage(retry, "assignment", {"settings": record["settings"]}, {"assignment/assignments": saved["tables"]["assignment/assignments"]}, record["provenance"])
-    results.add("a retried stage leaves nothing of the first attempt", not (retry / "assignment/flagged_cells.parquet").exists())
+    sf.clear_stage(retry, "assign_grnas")
+    (retry / "assign_grnas").mkdir()
+    shutil.copy("conformance/valid/analyses/left_sided_written_by_python/run_qc/cells.parquet", retry / "assign_grnas/abandoned-part.parquet")
+    record = saved["stages"]["assign_grnas"]
+    sf.write_stage(retry, "assign_grnas", {"settings": record["settings"]}, {"assign_grnas/assignments": saved["tables"]["assign_grnas/assignments"]}, record["provenance"])
+    results.add("a retried stage leaves nothing of the first attempt", not (retry / "assign_grnas/abandoned-part.parquet").exists())
     results.add("the analysis conforms after the retry", len(sf.validate_analysis(retry)) == 0)
 
 # The parts of the fit cache that carry one identity are merged into one part:
@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory() as folder:
     rows = 25_000
     table = pd.DataFrame({"grna_target": [f"t{i // 100:04d}" for i in range(rows)], "response_id": [f"g{i % 100:03d}" for i in range(rows)],
                           "z_null": [[0.5, -0.5]] * rows})
-    sf.write_table(table, Path(folder) / "resamples.parquet", ["grna_target", "response_id"], table_name="discovery/resamples")
+    sf.write_table(table, Path(folder) / "resamples.parquet", ["grna_target", "response_id"], table_name="run_discovery_analysis/resamples")
     # only the footer is read, and the file is closed before the folder is removed
     metadata = pq.read_metadata(Path(folder) / "resamples.parquet")
     largest = max(metadata.row_group(i).num_rows for i in range(metadata.num_row_groups))

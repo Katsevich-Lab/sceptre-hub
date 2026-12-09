@@ -71,6 +71,7 @@ jobs:
             any::jsonvalidate
             any::arrow
             any::Matrix
+            bioc::anndataR
             bioc::MuData
             bioc::rhdf5
             bioc::HDF5Array
@@ -117,6 +118,7 @@ jobs:
             any::nanoparquet
             any::jsonvalidate
             any::Matrix
+            bioc::anndataR
             bioc::MuData
             bioc::rhdf5
             bioc::HDF5Array

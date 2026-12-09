@@ -183,9 +183,9 @@ fmt_write_screen <- function(sce, file, index_limit = NULL) {
     grna <- SingleCellExperiment::altExp(sce, "gRNA")
     # cells without identifiers get their positions (D9)
     cells <- if (is.null(colnames(sce))) as.character(seq_len(ncol(sce))) else colnames(sce)
-    features <- c(rownames(sce), rownames(grna), unlist(lapply(others, function(name) rownames(SingleCellExperiment::altExp(sce, name)))))
+    features <- c(list(rownames(sce), rownames(grna)), lapply(others, function(name) rownames(SingleCellExperiment::altExp(sce, name))))
     if (anyDuplicated(cells) > 0L) fmt_stop("Cell identifiers must be unique.")
-    if (anyDuplicated(features) > 0L) fmt_stop("Feature identifiers must be unique across the modalities of a file.")
+    if (any(vapply(features, anyDuplicated, integer(1)) > 0L)) fmt_stop("Feature identifiers must be unique within each modality.")
     grna_table <- SummarizedExperiment::rowData(grna)
     if (is.null(grna_table$grna_target) || anyNA(grna_table$grna_target)) fmt_stop("Every gRNA needs a `grna_target`.")
     has_positions <- any(vapply(intersect(GRNA_COORDINATES, names(grna_table)), function(name) any(!is.na(grna_table[[name]])), logical(1)))
@@ -407,7 +407,7 @@ validate_screen <- function(file, index_limit = NULL) {
     }
     if (has("obs") && !identical(index_of("obs"), cells)) log$add("D2.3", "obs", "The shared cell table does not hold the same cells in the same order.")
     features <- lapply(stats::setNames(in_file, in_file), function(name) index_of(paste0("mod/", name, "/var")))
-    if (anyDuplicated(unlist(features)) > 0L) log$add("D9.2", "mod", "Feature identifiers are not unique across the modalities.")
+    if (any(vapply(features, anyDuplicated, integer(1)) > 0L)) log$add("D9.2", "mod", "Feature identifiers are duplicated within a modality.")
     if (any(grepl("\n", c(cells, unlist(features)), fixed = TRUE))) log$add("D9.4", "mod", "An identifier contains a line feed.")
 
     # the count matrix of every modality (D3, D4, D11)

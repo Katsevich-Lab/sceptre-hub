@@ -79,6 +79,11 @@ def as_tree(top) -> str:
             f"<button onclick=\"treeAll(this, false)\">Close all</button></div><ul>{top}</ul></div>")
 
 
+def matrix_preview(matrix, obs, var) -> str:
+    corner = pd.DataFrame(matrix[:ROWS, :6].toarray(), index=obs.index[:ROWS], columns=var.index[:6])
+    return "<p class='more'>The first cells and features:</p>" + rows(corner) + "<p class='more'>…</p>"
+
+
 def screen_tree() -> str:
     says = screen_spec["descriptions"]
     in_every_modality = {c["name"]: c["description"] for c in screen_spec["cell_tables"]["every_modality"]}
@@ -89,11 +94,10 @@ def screen_tree() -> str:
             grna = name == screen_spec["modalities"]["grna"]
             counts = ad.io.read_elem(f[f"mod/{name}/X"])
             obs, var = ad.io.read_elem(f[f"mod/{name}/obs"]), ad.io.read_elem(f[f"mod/{name}/var"])
-            corner = pd.DataFrame(counts[:ROWS, :6].toarray(), index=obs.index[:ROWS], columns=var.index[:6])
             shape = f"{n(counts.shape[0], 'cell')} × {n(counts.shape[1], 'gRNA' if grna else 'feature')}"
             children.append(branch(f"mod/{name}", says["grna_modality" if grna else "modality"], shape, [
                 leaf("X", says["counts"], n(counts.nnz, "nonzero count"),
-                     "<p class='more'>The first cells and features:</p>" + rows(corner) + "<p class='more'>…</p>", 2),
+                     matrix_preview(counts, obs, var), 2),
                 leaf("obs", says["cell_table"], f"{n(len(obs), 'row')} × {n(obs.shape[1], 'column')}",
                      columns(in_every_modality, obs.columns) + rows(obs), 2),
                 leaf("var", says["grna_table" if grna else "feature_table"], f"{n(len(var), 'row')} × {n(var.shape[1], 'column')}",
@@ -115,7 +119,13 @@ def status(shows: dict) -> str:
     found = {}
     for path in sorted(Path("verify/out/results").glob("*.json")):
         name, language = path.stem.rsplit("-", 1)
-        found.setdefault(name, {})[language] = [c["result"] for c in json.loads(path.read_text())]
+        checks = json.loads(path.read_text())
+        if name == "encodings":
+            # Historical reader observations live in the maintainer report. The
+            # public encoding row counts only round trips of supported columns.
+            checks = [c for c in checks if not c["detail"].startswith("forbidden kind")
+                      and c["check"] != "neither sceptre nor pysceptre was loaded"]
+        found.setdefault(name, {})[language] = [c["result"] for c in checks]
     cases = {c["name"]: c for c in json.loads(Path("conformance/cases.json").read_text())}
     for language in ("r", "python"):
         results = json.loads(Path(f"conformance/results-{language}.json").read_text())

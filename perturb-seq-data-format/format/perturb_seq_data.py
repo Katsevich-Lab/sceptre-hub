@@ -151,11 +151,10 @@ def write_screen(mdata, file, index_limit=None) -> None:
     if not all(re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", n) for n in names):
         raise ValueError("Modality names must start with a letter and use letters, digits and underscores.")
     cells = pd.Index(np.asarray(mdata[GRNA].obs_names, dtype=object))
-    features = [f for n in names for f in mdata[n].var_names]
     if not cells.is_unique:
         raise ValueError("Cell identifiers must be unique.")
-    if len(set(features)) != len(features):
-        raise ValueError("Feature identifiers must be unique across the modalities of a file.")
+    if any(not mdata[n].var_names.is_unique for n in names):
+        raise ValueError("Feature identifiers must be unique within each modality.")
     targets = mdata[GRNA].var.get("grna_target")
     if targets is None or targets.isna().any():
         raise ValueError("Every gRNA needs a `grna_target`.")
@@ -203,7 +202,7 @@ def write_screen(mdata, file, index_limit=None) -> None:
         if stamp.get(key):
             out.uns[key] = str(stamp[key])
     file.parent.mkdir(parents=True, exist_ok=True)
-    # plain HDF5 strings: R cannot open a file with anndata's nullable string arrays (D7)
+    # D7 requires plain string arrays for identifiers.
     # noted before writing: mudata converts these columns in the object as it writes
     text_columns = {
         name: {c: np.asarray(out[name].var[c], dtype=object) for c in out[name].var.columns if _is_text(out[name].var[c]) and not out[name].var[c].isna().any()}
@@ -399,8 +398,8 @@ def validate_screen(file, index_limit=None) -> pd.DataFrame:
             log.add("D2.3", "obs", "The shared cell table does not hold the same cells in the same order.")
         features = {name: _index_of(f[f"mod/{name}/var"]) or [] for name in in_file}
         every = [x for name in in_file for x in features[name]]
-        if len(set(every)) != len(every):
-            log.add("D9.2", "mod", "Feature identifiers are not unique across the modalities.")
+        if any(len(set(ids)) != len(ids) for ids in features.values()):
+            log.add("D9.2", "mod", "Feature identifiers are duplicated within a modality.")
         if any("\n" in x for x in cells + every):
             log.add("D9.4", "mod", "An identifier contains a line feed.")
 

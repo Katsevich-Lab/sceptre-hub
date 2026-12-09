@@ -2,7 +2,7 @@
 
 [![Data file format checks](https://github.com/Katsevich-Lab/sceptre-hub/actions/workflows/perturb-seq-data-format.yml/badge.svg?branch=main)](https://github.com/Katsevich-Lab/sceptre-hub/actions/workflows/perturb-seq-data-format.yml)
 
-> **Draft.** It has not been reviewed. The format is version 0.1 until it is
+> **Draft.** The format is version 0.1 until it is
 > frozen as 1.0.
 
 One MuData `.h5mu` file per Perturb-seq screen: counts, cells, features and

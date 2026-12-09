@@ -27,16 +27,128 @@ STAGES <- unlist(TABLE_SPEC$stages)
 # calibration, power and discovery do not depend on one another (A4)
 STAGE_RANK <- vapply(TABLE_SPEC$stage_rank, as.integer, integer(1))[STAGES]
 
-STAGE_FUNCTIONS <- c(
-    parameters = "set_analysis_parameters", assignment = "assign_grnas", qc = "run_qc",
-    calibration = "run_calibration_check", power = "run_power_check", discovery = "run_discovery_analysis"
-)
+STAGE_FUNCTIONS <- setNames(STAGES, STAGES)
 
 
 ROW_GROUP_ROWS <- as.integer(TABLE_SPEC$max_rows_per_row_group)
 
-# The hash of a list of identifiers (A1.3).
+# The fit-cache hash of an ordered list of in-use cell IDs (A13.1).
 sha256_ids <- function(ids) unname(tools::sha256sum(bytes = charToRaw(paste(enc2utf8(ids), collapse = "\n"))))
+
+# Each guide's vector contains one-based positions in the complete cell axis.
+check_calls <- function(calls) {
+    cells <- calls$cells
+    by_guide <- calls$by_guide
+    flags <- calls$flagged
+    if (!is.character(cells) || is.null(names(by_guide)) || anyNA(cells) || anyNA(names(by_guide)) ||
+        anyDuplicated(cells) || anyDuplicated(names(by_guide))) fmt_stop("Invalid assignment axes.")
+    if (!is.logical(flags) || anyNA(flags) || length(flags) != length(cells))
+        stop(errorCondition("Invalid assignment flags.", class = "assignment_flag_error"))
+    for (positions in by_guide) {
+        if (anyNA(positions) || any(positions < 1 | positions > length(cells) | positions != floor(positions)) ||
+            is.unsorted(positions, strictly = TRUE)) fmt_stop("Invalid cell positions in a guide.")
+    }
+}
+
+write_calls <- function(path, calls) {
+    check_calls(calls)
+    obs <- data.frame(assignment_flagged = calls$flagged, row.names = calls$cells)
+    var <- data.frame(row.names = names(calls$by_guide))
+    anndataR::write_h5ad(anndataR::AnnData(obs = obs, var = var), path, compression = "gzip")
+    # anndataR encodes length-one vectors as scalars, even inside an axis
+    # dataframe. Preserve their HDF5 types and give them one-dimensional space.
+    write_singleton <- function(name, value, encoding) {
+        handle <- rhdf5::H5Fopen(path)
+        on.exit(rhdf5::H5Fclose(handle), add = TRUE, after = FALSE)
+        old <- rhdf5::H5Dopen(handle, name)
+        dtype <- rhdf5::H5Dget_type(old)
+        rhdf5::H5Dclose(old)
+        rhdf5::h5delete(handle, name)
+        space <- rhdf5::H5Screate_simple(1L)
+        on.exit(rhdf5::H5Sclose(space), add = TRUE, after = FALSE)
+        dataset <- rhdf5::H5Dcreate(handle, name, dtype, space)
+        on.exit(rhdf5::H5Dclose(dataset), add = TRUE, after = FALSE)
+        if (is.logical(value)) rhdf5::H5Dwrite(dataset, as.raw(value), h5type = dtype) else rhdf5::h5write(value, handle, name)
+        rhdf5::h5writeAttribute(encoding, dataset, "encoding-type", asScalar = TRUE, variableLengthString = TRUE)
+        rhdf5::h5writeAttribute("0.2.0", dataset, "encoding-version", asScalar = TRUE, variableLengthString = TRUE)
+    }
+    if (nrow(var) == 1L) write_singleton("var/_index", rownames(var), "string-array")
+    if (nrow(obs) == 1L) {
+        write_singleton("obs/_index", rownames(obs), "string-array")
+        write_singleton("obs/assignment_flagged", calls$flagged, "array")
+    }
+    rhdf5::h5createGroup(path, "X")
+    file <- rhdf5::H5Fopen(path)
+    group <- rhdf5::H5Gopen(file, "X")
+    for (key in c("encoding-type", "encoding-version")) {
+        value <- if (key == "encoding-type") "csc_matrix" else "0.1.0"
+        rhdf5::h5writeAttribute(value, group, key, asScalar = TRUE, variableLengthString = TRUE)
+    }
+    rhdf5::h5writeAttribute(c(nrow(obs), nrow(var)), group, "shape")
+    rhdf5::H5Gclose(group)
+    rhdf5::H5Fclose(file)
+    pointers <- c(0, cumsum(as.double(lengths(calls$by_guide))))
+    nnz <- tail(pointers, 1)
+    index_type <- function(maximum) if (maximum > .Machine$integer.max) "H5T_STD_I64LE" else "H5T_STD_I32LE"
+    create <- function(name, size, kind) {
+        rhdf5::h5createDataset(path, paste0("X/", name), dims = size, H5type = kind, chunk = if (size) min(131072, size), level = if (size) 1 else 0)
+    }
+    create("indptr", length(pointers), index_type(nnz))
+    rhdf5::h5write(pointers, path, "X/indptr")
+    create("indices", nnz, index_type(length(calls$cells) - 1))
+    create("data", nnz, "H5T_STD_I8LE")
+    for (j in seq_along(calls$by_guide)) {
+        rows <- calls$by_guide[[j]]
+        if (!length(rows)) next
+        rhdf5::h5write(rows - 1, path, "X/indices", start = pointers[j] + 1, count = length(rows))
+        rhdf5::h5write(rep.int(1L, length(rows)), path, "X/data", start = pointers[j] + 1, count = length(rows))
+    }
+}
+
+read_calls <- function(path) {
+    attrs <- rhdf5::h5readAttributes(path, "X")
+    if (!identical(rhdf5::h5readAttributes(path, "/")[["encoding-type"]], "anndata") ||
+        !identical(attrs[["encoding-type"]], "csc_matrix") || !identical(attrs[["encoding-version"]], "0.1.0")) fmt_stop("Invalid assignment matrix encoding.")
+    listing <- rhdf5::h5ls(path, all = TRUE)
+    entries <- subset(listing, group == "/X")
+    types <- setNames(entries$dtype, entries$name)
+    if (!grepl("^H5T_STD_I8(LE|BE)$", types["data"]) || !all(grepl("^H5T_STD_I(32|64)(LE|BE)$", types[c("indices", "indptr")]))) {
+        fmt_stop("Invalid assignment array types.")
+    }
+    read_axis <- function(group) {
+        index <- rhdf5::h5readAttributes(path, group)[["_index"]]
+        entry <- listing[listing$group == paste0("/", group) & listing$name == index, ]
+        if (nrow(entry) != 1L || entry$dtype != "H5T_STRING") fmt_stop("Invalid assignment axis ", group)
+        as.character(rhdf5::h5read(path, paste(group, index, sep = "/")))
+    }
+    cells <- read_axis("obs")
+    guides <- read_axis("var")
+    if (!any(listing$group == "/obs" & listing$name == "assignment_flagged"))
+        stop(errorCondition("Missing obs/assignment_flagged.", class = "assignment_flag_error"))
+    flags <- rhdf5::h5read(path, "obs/assignment_flagged")
+    if (is.factor(flags) && identical(levels(flags), c("FALSE", "TRUE"))) flags <- as.logical(as.character(flags))
+    flags <- as.vector(flags)
+    pointers <- as.numeric(rhdf5::h5read(path, "X/indptr", bit64conversion = "double"))
+    positions <- as.vector(rhdf5::h5read(path, "X/indices", bit64conversion = "double"))
+    values <- as.vector(rhdf5::h5read(path, "X/data"))
+    if (length(attrs$shape) != 2 || !all(attrs$shape == c(length(cells), length(guides))) || length(pointers) != length(guides) + 1 ||
+        pointers[1] != 0 || is.unsorted(pointers) || tail(pointers, 1) != length(values) ||
+        length(values) != length(positions) || any(values != 1)) fmt_stop("Invalid CSC assignment arrays.")
+    by_guide <- lapply(seq_along(guides), function(j) {
+        n <- pointers[j + 1] - pointers[j]
+        positions[pointers[j] + seq_len(n)] + 1L
+    })
+    calls <- list(cells = cells, by_guide = setNames(by_guide, guides), flagged = flags)
+    check_calls(calls)
+    calls
+}
+
+screen_fingerprint <- function(cells, responses, guides) {
+    axes <- lapply(list(cells, responses, guides), function(ids) {
+        paste0(c(format(length(ids), scientific = FALSE, trim = TRUE), enc2utf8(ids)), "\n", collapse = "")
+    })
+    unname(tools::sha256sum(bytes = charToRaw(paste0(axes, collapse = ""))))
+}
 
 byte_order <- function(table, key) do.call(order, c(unname(as.list(table[key])), list(method = "radix")))
 
@@ -114,7 +226,7 @@ read_table <- function(path, columns = NULL) {
 # its key, and the columns a reader takes (NULL: all of them).
 unit_key <- function(table) intersect(c("grna_target", "grna_id", "response_id"), names(table))
 
-COVARIATES <- "parameters/cell_covariates"
+COVARIATES <- "set_analysis_parameters/cell_covariates"
 TABLES <- stats::setNames(lapply(TABLE_SPEC$tables, function(definition) {
     columns <- vapply(definition$columns, function(column) column$name, character(1))
     list(
@@ -132,12 +244,7 @@ screen_link <- function(sce, file = NULL, directory = NULL) {
     grna <- SingleCellExperiment::altExp(sce, "gRNA")
     link <- list(
         id = S4Vectors::metadata(sce)$dataset_id,
-        # the data file format the analysis was written against; recorded, not checked
-        format = S4Vectors::metadata(sce)$perturb_seq_format,
-        n_cells = ncol(sce), n_responses = nrow(sce), n_grnas = nrow(grna),
-        cell_ids_sha256 = sha256_ids(colnames(sce)),
-        response_ids_sha256 = sha256_ids(rownames(sce)),
-        grna_ids_sha256 = sha256_ids(rownames(grna))
+        ids_sha256 = screen_fingerprint(colnames(sce), rownames(sce), rownames(grna))
     )
     # for people: which dataset this is; not part of the identity a reader checks
     link$title <- S4Vectors::metadata(sce)$title
@@ -183,15 +290,14 @@ fmt_response_modality <- function(directory) {
 }
 
 # An analysis folder has one folder per stage: the stage's record and its
-# tables (A2). A table's name is its path without `.parquet`: "qc/cells".
+# tables (A2). A table's name is its path without `.parquet`: "run_qc/cells".
 stage_file <- function(directory, stage) file.path(directory, stage, "record.json")
 
 fmt_stages_run <- function(directory) STAGES[file.exists(stage_file(directory, STAGES))]
 
 table_path <- function(directory, name) file.path(directory, paste0(name, ".parquet"))
 
-# Write one stage into its folder: its tables first, then its record, which
-# lists them (A2, A5). `record` holds settings, and optionally summaries.
+# Write one stage into its folder: its outputs first, then its completion record (A2, A5). `record` holds settings, and optionally summaries.
 fmt_write_stage <- function(directory, stage, record, tables = list(), provenance = NULL) {
     if (!file.exists(file.path(directory, "analysis.json"))) fmt_stop(directory, " is not an analysis folder.")
     earlier <- names(STAGE_RANK)[STAGE_RANK < STAGE_RANK[[stage]]]
@@ -200,14 +306,20 @@ fmt_write_stage <- function(directory, stage, record, tables = list(), provenanc
     if (file.exists(stage_file(directory, stage))) fmt_stop("Stage '", stage, "' is already written; clear it first.")
     # a folder without a record is a stage that did not finish: nothing of it is kept (A4.1)
     unlink(file.path(directory, stage), recursive = TRUE)
-    files <- lapply(names(tables), function(name) {
+    if (stage == "assign_grnas") {
+        calls <- tables[["assign_grnas/assignments"]]
+        atomically(file.path(directory, stage, "assignments.h5ad"), function(tmp) write_calls(tmp, calls))
+        tables[["assign_grnas/assignments"]] <- NULL
+    }
+    required <- names(Filter(function(t) identical(t$stage, stage) && isTRUE(t$required), TABLES))
+    if (length(setdiff(required, names(tables)))) fmt_stop("Missing required stage output: ", paste(setdiff(required, names(tables)), collapse = ", "))
+    for (name in names(tables)) {
         if (is.null(TABLES[[name]]) || !identical(TABLES[[name]]$stage, stage)) fmt_stop("Stage '", stage, "' does not write the table ", name, ".")
-        # listed by its name within the stage's folder
-        list(path = paste0(basename(name), ".parquet"), rows = write_table(tables[[name]], table_path(directory, name), table_key(name, tables[[name]]), name = name))
-    })
+        write_table(tables[[name]], table_path(directory, name), table_key(name, tables[[name]]), name = name)
+    }
     if (is.null(provenance)) provenance <- list(package = "sceptre_analysis.R", version = "prototype", language = "R")
     if (is.null(provenance$written_at)) provenance$written_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
-    write_json(c(list(stage = stage), record, list(provenance = provenance, files = files)), stage_file(directory, stage))
+    write_json(c(list(stage = stage), record, list(provenance = provenance)), stage_file(directory, stage))
     invisible(directory)
 }
 
@@ -268,11 +380,16 @@ fit_parts <- function(directory) {
     })
 }
 
+qc_cell_hash <- function(screen_cells, qc) {
+    in_use <- qc$cell_id[which(qc$in_use)]
+    sha256_ids(screen_cells[screen_cells %in% in_use])
+}
+
 # What the folder alone says of the identity its fits must have: everything but
 # the cells in use, whose hash needs the data file's order of cells.
 analysis_fit_fields <- function(directory) {
-    if (!all(c("parameters", "qc") %in% fmt_stages_run(directory))) return(NULL)
-    settings <- read_json(stage_file(directory, "parameters"))$settings
+    if (!all(c("set_analysis_parameters", "run_qc") %in% fmt_stages_run(directory))) return(NULL)
+    settings <- read_json(stage_file(directory, "set_analysis_parameters"))$settings
     list(
         screen_id = read_json(file.path(directory, "analysis.json"))$screen$id, formula = settings$formula,
         control_group = settings$control_group
@@ -285,7 +402,7 @@ identity_matches <- function(identity, fields) {
 
 # Add a part holding `table`, with the identity of its fits inside it.
 fmt_write_fits <- function(directory, table, identity) {
-    missing <- setdiff(c("parameters", "qc"), fmt_stages_run(directory))
+    missing <- setdiff(c("set_analysis_parameters", "run_qc"), fmt_stages_run(directory))
     if (length(missing) > 0L) fmt_stop("Fits can be saved once the parameters and qc stages are written.")
     part <- file.path(directory, FITS, paste0("part-", substr(new_id(), 1L, 12L), ".parquet"))
     text <- as.character(jsonlite::toJSON(identity[sort(names(identity))], auto_unbox = TRUE))
@@ -334,29 +451,73 @@ fmt_read_fits <- function(directory, identity = NULL) {
     list(identity = identity, table = table[!duplicated(table$response_id), , drop = FALSE])
 }
 
+incomplete_pair_tables <- function(contents, screen, strategy) {
+    missing <- character()
+    for (kind in c("discovery", "positive_control")) {
+        pairs <- contents[[paste0("set_analysis_parameters/", kind, "_pairs")]]
+        if (is.null(pairs) || is.null(strategy)) next
+        stage <- if (kind == "discovery") "run_discovery_analysis" else "run_power_check"
+        for (name in c(paste0("run_qc/", kind, "_pair_qc"), paste0(stage, "/results"))) {
+            table <- contents[[name]]
+            by_guide <- if (startsWith(name, "run_qc/")) strategy != "union" else strategy == "singleton"
+            columns <- c("grna_target", "response_id", if (by_guide) "grna_id")
+            if (is.null(table) || !all(columns %in% names(table))) next
+            expected <- if (by_guide) merge(pairs, data.frame(grna_target = screen$targets, grna_id = screen$grnas), by = "grna_target") else pairs
+            if (!same_table(unique(expected[columns]), unique(table[columns]))) missing <- c(missing, name)
+        }
+    }
+    for (stage in c("run_calibration_check", "run_power_check", "run_discovery_analysis")) {
+        name <- paste0(stage, "/resamples")
+        samples <- contents[[name]]
+        results <- contents[[paste0(stage, "/results")]]
+        if (is.null(samples) || is.null(results)) next
+        key <- unit_key(results)
+        if (all(key %in% names(samples)) && !same_table(unique(results[key]), unique(samples[key]))) missing <- c(missing, name)
+    }
+    missing
+}
+
 # Read an analysis folder: its link, the record of each stage that ran, their
 # tables (named as in TABLES), and the fit cache if there is one.
-fmt_read_analysis <- function(directory) {
+fmt_read_analysis <- function(directory, screen_file = NULL) {
     analysis <- read_json(file.path(directory, "analysis.json"))
     check_format(analysis$format, directory, ANALYSIS_FORMAT_VERSION)
+    if (is.null(analysis$screen$ids_sha256)) fmt_stop("The analysis is missing the required screen.ids_sha256 fingerprint.")
     stages <- lapply(stats::setNames(nm = fmt_stages_run(directory)), function(stage) read_json(stage_file(directory, stage)))
     tables <- list()
     for (stage in names(stages)) {
         record <- stages[[stage]]
-        # a record is the record of its folder's stage, and lists files of that folder only (A2.1, A5.3)
+        # The record must belong to this stage (A2.1).
         if (!identical(record$stage, stage)) fmt_stop(stage, "/record.json says it is the record of the stage '", record$stage, "'.")
-        for (file in record$files) {
-            if (!grepl("^[A-Za-z0-9_]+\\.parquet$", file$path)) fmt_stop(stage, "/record.json lists '", file$path, "', which is not a table of its own folder.")
-            name <- paste0(stage, "/", sub("\\.parquet$", "", file$path))
+        if (stage == "assign_grnas") tables[["assign_grnas/assignments"]] <- read_calls(file.path(directory, stage, "assignments.h5ad"))
+        for (name in names(TABLES)) {
+            definition <- TABLES[[name]]
+            if (!identical(definition$stage, stage)) next
             path <- table_path(directory, name)
-            if (!file.exists(path)) fmt_stop("The stage '", record$stage, "' lists ", file$path, ", which is missing.")
-            if (table_rows(path) != file$rows) {
-                fmt_stop(name, ".parquet has ", table_rows(path), " rows; the stage '", record$stage, "' wrote ", file$rows, ".")
-            }
-            tables[[name]] <- read_table(path, TABLES[[name]]$columns)
+            if (file.exists(path) && length(table_files(path))) {
+                tables[[name]] <- read_table(path, definition$columns)
+            } else if (isTRUE(definition$required) || file.exists(path)) fmt_stop("Missing required table ", name, ".parquet.")
         }
     }
-    fits <- fmt_read_fits(directory)
+    fit_id <- NULL
+    if (!is.null(screen_file)) {
+        screen <- screen_identity(screen_file, analysis$response_modality)
+        if (is.null(screen$responses) || !identical(screen$id, analysis$screen$id) ||
+            screen_fingerprint(screen$cells, screen$responses, screen$grnas) != analysis$screen$ids_sha256) fmt_stop("The selected screen does not match the analysis.")
+        missing <- incomplete_pair_tables(tables, screen, stages$set_analysis_parameters$settings$grna_integration_strategy)
+        if (length(missing)) fmt_stop("Incomplete pair table ", missing[1])
+        for (name in intersect(c("run_qc/cells", COVARIATES), names(tables))) {
+            if (!setequal(tables[[name]]$cell_id, screen$cells)) fmt_stop("Incomplete cell table ", name)
+        }
+        calls <- tables[["assign_grnas/assignments"]]
+        if (!is.null(calls) && (!identical(calls$cells, screen$cells) || !identical(names(calls$by_guide), screen$grnas))) fmt_stop("Assignment axes differ from the selected screen.")
+        qc <- tables[["run_qc/cells"]]
+        if (!is.null(qc) && dir.exists(file.path(directory, FITS))) {
+            fit_id <- analysis_fit_fields(directory)
+            if (!is.null(fit_id)) fit_id$cells_in_use_sha256 <- qc_cell_hash(screen$cells, qc)
+        }
+    }
+    fits <- fmt_read_fits(directory, fit_id)
     tables[[FITS]] <- fits$table
     list(
         format = analysis$format, response_modality = analysis$response_modality,
@@ -367,7 +528,7 @@ fmt_read_analysis <- function(directory) {
 # Refuse a data file other than the one the analysis was run on (A1).
 check_link <- function(recorded, sce, what) {
     current <- screen_link(sce)
-    for (field in c("id", "cell_ids_sha256", "response_ids_sha256", "grna_ids_sha256")) {
+    for (field in c("id", "ids_sha256")) {
         if (!identical(recorded[[field]], current[[field]])) {
             named <- if (is.null(recorded$title)) "" else paste0(", the dataset '", recorded$title, "'")
             fmt_stop("The analysis ", what, " was run on another data file", named, " (its `", field, "` differs).")
@@ -519,6 +680,44 @@ formula_in_subset <- function(text) {
 }
 
 # The covariates an additive formula names (A14.8).
+model_columns <- function(file, modality, formula, brought) {
+    cells <- screen_identity(file, modality)$cells
+    frame <- data.frame(row.names = cells)
+    wanted <- formula_covariates(formula)
+    groups <- c("obs", paste0("mod/", c("grna", modality), "/obs"))
+    prefixes <- c("", paste0(c("grna", modality), "_"))
+    entries <- rhdf5::h5ls(file, recursive = 4L)
+    for (i in seq_along(groups)) {
+        keys <- entries$name[entries$group == paste0("/", groups[i])]
+        for (key in keys) {
+            name <- paste0(prefixes[i], key)
+            if (!(name %in% wanted)) next
+            path <- paste(groups[i], key, sep = "/")
+            encoding <- rhdf5::h5readAttributes(file, path)[["encoding-type"]]
+            frame[[name]] <- if (identical(as.vector(encoding), "categorical")) {
+                levels <- as.character(rhdf5::h5read(file, paste0(path, "/categories")))
+                codes <- as.integer(rhdf5::h5read(file, paste0(path, "/codes")))
+                factor(ifelse(codes < 0L, NA_character_, levels[pmax(codes, 0L) + 1L]), levels = levels)
+            } else as.vector(rhdf5::h5read(file, path))
+        }
+    }
+    for (name in setdiff(intersect(wanted, names(brought)), names(frame))) {
+        values <- brought[[name]][match(cells, brought$cell_id)]
+        if (is.character(values)) values <- factor(values, levels = sort(unique(enc2utf8(values)), method = "radix"))
+        frame[[name]] <- values
+    }
+    frame
+}
+
+design_matrix <- function(formula, covariates) {
+    if (!formula_in_subset(formula)) fmt_stop("Unsupported analysis formula.")
+    terms <- stats::terms(stats::as.formula(formula), keep.order = TRUE)
+    frame <- stats::model.frame(terms, covariates, na.action = stats::na.pass)
+    factors <- names(Filter(is.factor, frame))
+    contrasts <- if (length(factors)) setNames(as.list(rep("contr.treatment", length(factors))), factors)
+    stats::model.matrix(terms, frame, contrasts.arg = contrasts)
+}
+
 formula_covariates <- function(text) {
     rhs <- gsub("log\\(", "(", gsub("[[:space:]]", "", sub("^[^~]*~", "", text)))
     sort(unique(regmatches(rhs, gregexpr("[A-Za-z][A-Za-z0-9_.]*", rhs))[[1]]), method = "radix")
@@ -632,38 +831,28 @@ validate_analysis <- function(directory, screen_file = NULL) {
         if (length(missing) > 0L) log$add("A2.2", paste0(stage, "/record.json"), "The stage needs the stage(s) ", paste(missing, collapse = ", "), " first.")
     }
 
-    # the files each record lists, all in the stage's own folder
-    listed <- character()
     tables <- list()
-    for (stage in names(records)) {
-        record <- records[[stage]]
-        where <- paste0(stage, "/record.json")
-        names_listed <- paste0(stage, "/", sub("\\.parquet$", "", vapply(record$files, function(f) f$path, character(1))))
-        listed <- c(listed, names_listed)
-        for (file in record$files) {
-            name <- paste0(stage, "/", sub("\\.parquet$", "", file$path))
-            shown <- paste0(name, ".parquet")
-            full <- table_path(directory, name)
-            if (!file.exists(full)) {
-                log$add("A5.1", shown, "is listed by its stage's record and is missing.")
-                next
-            }
-            rows <- tryCatch(table_rows(full), error = function(e) NA)
-            if (is.na(rows)) {
-                log$add("A5.1", shown, "cannot be read as Parquet.")
-                next
-            }
-            if (rows != file$rows) log$add("A5.2", shown, "has ", rows, " rows; the stage '", stage, "' wrote ", file$rows, ".")
-            if (!is.null(TABLES[[name]])) tables[[name]] <- full
-        }
-        required <- names(TABLES)[vapply(TABLES, function(t) identical(t$stage, stage) && isTRUE(t$required), logical(1))]
-        for (name in setdiff(required, names_listed)) log$add("A5.4", where, "does not list the table ", name, ".")
-    }
-    # a stage's table that is in its folder and that no record lists (A4.1)
+    calls <- NULL
+    call_path <- file.path(directory, "assign_grnas/assignments.h5ad")
+    if ("assign_grnas" %in% names(records)) {
+        calls <- tryCatch(read_calls(call_path), error = function(e) {
+            rule <- if (inherits(e, "assignment_flag_error")) "A8.2" else "A8.1"
+            log$add(rule, basename(call_path), conditionMessage(e))
+            NULL
+        })
+    } else if (file.exists(call_path) && !("assign_grnas" %in% unchecked)) log$add("A4.1", basename(call_path), "has no stage record.")
     for (name in names(TABLES)) {
-        stage <- TABLES[[name]]$stage
-        if (is.null(stage) || stage %in% unchecked || name %in% listed) next
-        if (file.exists(table_path(directory, name))) log$add("A4.1", paste0(name, ".parquet"), "is in the folder and its stage's record does not list it.")
+        definition <- TABLES[[name]]
+        stage <- definition$stage
+        if (is.null(stage) || stage %in% unchecked) next
+        path <- table_path(directory, name)
+        if (!(stage %in% names(records))) {
+            if (file.exists(path)) log$add("A4.1", name, "has no stage record.")
+        } else if (file.exists(path) && length(table_files(path))) {
+            if (is.na(tryCatch(table_rows(path), error = function(e) NA))) {
+                log$add("A5.1", name, "cannot be read as Parquet.")
+            } else tables[[name]] <- path
+        } else if (isTRUE(definition$required) || file.exists(path)) log$add("A5.1", name, "required table is missing or has no parts.")
     }
 
     # the fit cache: part files only, each saying how its fits were made (A13)
@@ -687,11 +876,11 @@ validate_analysis <- function(directory, screen_file = NULL) {
             if (length(faults) == 0L) fit_identities[[file]] <- jsonlite::fromJSON(text[[1]], simplifyVector = TRUE, simplifyDataFrame = FALSE)
         }
         if (length(table_files(fits_folder)) > 0L) tables[[FITS]] <- fits_folder
-        if (!all(c("parameters", "qc") %in% present)) log$add("A13.3", FITS, "The fit cache needs the parameters and qc stages.")
+        if (!all(c("set_analysis_parameters", "run_qc") %in% present)) log$add("A13.3", FITS, "The fit cache needs the parameters and qc stages.")
     }
 
     # each table against its definition
-    strategy <- records$parameters$settings$grna_integration_strategy
+    strategy <- records$set_analysis_parameters$settings$grna_integration_strategy
     contents <- list()
     for (name in names(tables)) {
         definition <- TABLES[[name]]$definition
@@ -722,8 +911,8 @@ validate_analysis <- function(directory, screen_file = NULL) {
             }
         }
         # the verdict of pairwise QC follows from the two counts and the thresholds (A10.4)
-        if (!is.null(definition$pass_qc_from_counts) && ok && !is.null(records$qc)) {
-            limits <- records$qc$settings
+        if (!is.null(definition$pass_qc_from_counts) && ok && !is.null(records$run_qc)) {
+            limits <- records$run_qc$settings
             for (part in parts) {
                 enough <- part$n_nonzero_trt >= limits$n_nonzero_trt_thresh & part$n_nonzero_cntrl >= limits$n_nonzero_cntrl_thresh
                 if (!identical(enough, part$pass_qc)) {
@@ -781,9 +970,9 @@ validate_analysis <- function(directory, screen_file = NULL) {
         contents[[name]] <- whole
     }
 
-    parameters <- records$parameters
+    parameters <- records$set_analysis_parameters
     if (!is.null(parameters)) {
-        if (!formula_in_subset(parameters$settings$formula)) log$add("A14.1", "parameters/record.json", "The formula is outside the additive subset.")
+        if (!formula_in_subset(parameters$settings$formula)) log$add("A14.1", "set_analysis_parameters/record.json", "The formula is outside the additive subset.")
     }
     # covariates the analysis brings (A14.6): numbers or text, named like a data file's columns
     brought <- contents[[COVARIATES]]
@@ -805,10 +994,17 @@ validate_analysis <- function(directory, screen_file = NULL) {
             control_group = parameters$settings$control_group
         )
         if (!is.null(analysis)) expected$screen_id <- analysis$screen$id
+        width <- NULL
+        if (!is.null(screen_file) && !is.null(analysis) && length(fit_identities) && formula_in_subset(expected$formula)) {
+            frame <- model_columns(screen_file, analysis$response_modality, expected$formula, brought)
+            qc <- contents[["run_qc/cells"]]
+            if (!is.null(qc$cell_id) && is.logical(qc$in_use)) expected$cells_in_use_sha256 <- qc_cell_hash(rownames(frame), qc)
+            if (all(formula_covariates(expected$formula) %in% names(frame))) width <- ncol(design_matrix(expected$formula, frame))
+        }
         for (file in names(fit_identities)) {
-            if (!identity_matches(fit_identities[[file]], expected)) next
+            if (is.null(width) || !identity_matches(fit_identities[[file]], expected)) next
             part <- as.data.frame(nanoparquet::read_parquet(file), stringsAsFactors = FALSE)
-            if (!is.null(part$coefficients) && any(lengths(part$coefficients) != length(parameters$design$terms))) {
+            if (!is.null(part$coefficients) && any(lengths(part$coefficients) != width)) {
                 log$add("A13.2", FITS, "A fit does not have one coefficient per term of the design.")
                 break
             }
@@ -822,8 +1018,7 @@ validate_analysis <- function(directory, screen_file = NULL) {
             log$add("A1.2", "analysis.json", "The data file has no modality named '", analysis$response_modality, "'.")
         } else {
             current <- list(
-                id = screen$id, n_cells = length(screen$cells), n_responses = length(screen$responses), n_grnas = length(screen$grnas),
-                cell_ids_sha256 = sha256_ids(screen$cells), response_ids_sha256 = sha256_ids(screen$responses), grna_ids_sha256 = sha256_ids(screen$grnas)
+                id = screen$id, ids_sha256 = screen_fingerprint(screen$cells, screen$responses, screen$grnas)
             )
             for (field in names(current)) {
                 if (!isTRUE(all.equal(analysis$screen[[field]], current[[field]]))) log$add("A1.2", "analysis.json", "`screen.", field, "` is not that of the data file.")
@@ -834,11 +1029,20 @@ validate_analysis <- function(directory, screen_file = NULL) {
                     if (!all(contents[[name]][[column]] %in% known[[column]])) log$add("A7.5", paste0(name, ".parquet"), "`", column, "` names something the data file does not have.")
                 }
             }
-            for (name in intersect(c("assignment/assignments", "calibration/negative_control_groups"), names(contents))) {
-                if (!all(contents[[name]]$grna_id %in% screen$grnas)) log$add("A7.5", paste0(name, ".parquet"), "`grna_id` names something the data file does not have.")
+            if (!is.null(calls) && (!identical(calls$cells, screen$cells) || !identical(names(calls$by_guide), screen$grnas))) {
+                log$add("A8.1", "assign_grnas/assignments.h5ad", "Cell or guide IDs differ from the ordered screen axes.")
             }
-            for (name in intersect(c("parameters/discovery_pairs", "parameters/positive_control_pairs"), names(contents))) {
+            for (name in intersect(c("set_analysis_parameters/discovery_pairs", "set_analysis_parameters/positive_control_pairs"), names(contents))) {
                 if (!all(contents[[name]]$grna_target %in% screen$targets)) log$add("A7.5", paste0(name, ".parquet"), "`grna_target` names something the data file does not have.")
+            }
+            for (name in incomplete_pair_tables(contents, screen, strategy)) log$add("A5.2", name, "The table does not cover the expected pair IDs.")
+            calibration <- contents[["run_calibration_check/results"]]
+            if (!is.null(calibration) && !is.null(strategy)) {
+                units <- calibration[[if (strategy == "union") "grna_target" else "grna_id"]]
+                controls <- screen$grnas[screen$targets == "non-targeting"]
+                if (any(grepl("&", controls, fixed = TRUE)) || !all(unlist(strsplit(unique(units), "&", fixed = TRUE)) %in% controls)) {
+                    log$add("A11.1", "run_calibration_check/results", "Ambiguous or unknown calibration guide.")
+                }
             }
             # covariates: one row per cell, no name the data file already provides, and
             # every covariate of the formula found in one of the two places (A14.6 to A14.8)
@@ -850,12 +1054,12 @@ validate_analysis <- function(directory, screen_file = NULL) {
             }
             if (!is.null(parameters) && formula_in_subset(parameters$settings$formula)) {
                 for (name in setdiff(formula_covariates(parameters$settings$formula), c(own, screen$covariates))) {
-                    log$add("A14.8", "parameters/record.json", "The formula names `", name, "`, which is neither a covariate of the data file nor one the analysis brings.")
+                    log$add("A14.8", "set_analysis_parameters/record.json", "The formula names `", name, "`, which is neither a covariate of the data file nor one the analysis brings.")
                 }
             }
-            kept <- contents[["qc/cells"]]
+            kept <- contents[["run_qc/cells"]]
             if (!is.null(kept) && !setequal(kept$cell_id, screen$cells)) {
-                log$add("A9.1", "qc/cells.parquet", "does not have one row per cell of the data file.")
+                log$add("A9.1", "run_qc/cells.parquet", "does not have one row per cell of the data file.")
             }
         }
     }

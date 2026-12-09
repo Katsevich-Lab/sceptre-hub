@@ -87,7 +87,7 @@ extra = VALID / "types_extra_modality_and_columns.h5mu"
 base = md.read_h5mu(types_py)
 hashing = ad.AnnData(
     X=sparse.csc_matrix(np.array([[5, 0], [0, 7], [3, 0], [0, 2], [4, 0], [0, 6]])),
-    obs=pd.DataFrame(index=base["grna"].obs_names), var=pd.DataFrame(index=["hto_1", "hto_2"]),
+    obs=pd.DataFrame(index=base["grna"].obs_names), var=pd.DataFrame(index=base["rna"].var_names[:2][::-1]),
 )
 grna_var = base["grna"].var.assign(spacer=["ACGT", "TTGA"])
 with_extra = md.MuData({"rna": base["rna"], "grna": ad.AnnData(X=base["grna"].X, obs=base["grna"].obs, var=grna_var), "hashing": hashing})
@@ -95,7 +95,7 @@ for name in base.obs.columns:
     with_extra.obs[name] = base.obs[name].array
 with_extra.uns.update({key: base.uns[key] for key in sf.METADATA if key in base.uns})
 sf.write_screen(with_extra, extra)
-case("screen", extra, [], "A third modality, and a gRNA column the format does not define")
+case("screen", extra, [], "A third modality sharing RNA feature identifiers in reverse order, and a gRNA column the format does not define")
 cases[-1]["copy_keeps_modalities"] = "rna"   # read with this modality as R's main experiment and written again, every modality is still there (D2.5)
 
 # several gRNAs on one vector: each target's gRNAs share a vector, and each
@@ -292,7 +292,7 @@ broken_screen("integer_column_64_bit", ["D7.1"], "A 64-bit integer cell column, 
               lambda f: add_column(f, "mod/rna/obs", "lane_number", np.arange(6, dtype=np.int64)))
 broken_screen("text_covariate", ["D7.1"], "A cell covariate stored as plain text instead of a categorical",
               lambda f: add_column(f, "obs", "donor", np.array(["a", "b"] * 3, dtype=object), "string-array", text))
-broken_screen("nullable_string_column", ["D7.2"], "A gRNA column in anndata's nullable string encoding, which R cannot open",
+broken_screen("nullable_string_column", ["D7.2"], "A gRNA feature-table column uses nullable-string-array, which D7.2 excludes",
               lambda f: f["mod/grna/var"].create_group("note").attrs.update({"encoding-type": "nullable-string-array", "encoding-version": "0.1.0"}))
 
 
@@ -386,11 +386,11 @@ broken_screen("duplicate_cell_identifiers", ["D9.1"], "Two cells have the same i
 
 def duplicate_features(f):
     ids = f["mod/rna/var/_index"][()]
-    ids[0] = f["mod/grna/var/_index"][0]
+    ids[0] = ids[1]
     replace(f, "mod/rna/var/_index", ids, text)
 
 
-broken_screen("gene_named_like_a_grna", ["D9.2"], "A gene and a gRNA have the same identifier", duplicate_features)
+broken_screen("duplicate_rna_feature", ["D9.2"], "Two RNA features have the same identifier", duplicate_features)
 
 
 def line_feed(f):

@@ -2,7 +2,7 @@
 
 [![Analysis format checks](https://github.com/Katsevich-Lab/sceptre-hub/actions/workflows/sceptre-analysis-format.yml/badge.svg?branch=main)](https://github.com/Katsevich-Lab/sceptre-hub/actions/workflows/sceptre-analysis-format.yml)
 
-> **Draft.** It has not been reviewed. The format is version 0.1 until
+> **Draft.** This revision is version 0.1. The format remains a draft until
 > sceptre's first release that uses it, which freezes it as 1.0.
 
 One folder per analysis of a Perturb-seq data file: the settings and tables of
@@ -29,7 +29,7 @@ sceptre-suite/run.sh   # the checks that need sceptre 0.99.1: sceptre's analyses
 `verify/run.sh` uses standard libraries only, the committed files in `example/` and
 `conformance/` as they are, and the data file format in
 `../perturb-seq-data-format` (its code, examples and conformance files). It
-needs what that format needs, and in R also `nanoparquet`, `jsonvalidate` and
+needs what that format needs, and in R also `anndataR`, `nanoparquet`, `jsonvalidate` and
 `arrow` (`nanoparquet` and `jsonvalidate` may be in
 `../perturb-seq-data-format/rlib`); in Python also `pyarrow`, `jsonschema`, `polars` and
 `duckdb`. `verify/README.md` says how another implementation is tested against

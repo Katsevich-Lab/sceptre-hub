@@ -19,11 +19,11 @@ for (expected_file in sort(Sys.glob("example/*/expected/*/expected.json"))) {
     tables <- saved$tables; records <- saved$stages
     cells <- colnames(sce)
     grna <- altExp(sce, "gRNA")
-    strategy <- records$parameters$settings$grna_integration_strategy
+    strategy <- records$set_analysis_parameters$settings$grna_integration_strategy
     grna_table <- data.frame(grna_id = rownames(grna), as.data.frame(rowData(grna)), stringsAsFactors = FALSE)
     grna_table$grna_group <- grna_groups(grna_table, strategy)
     if (!is.null(expected$cells_by_grna_sha256)) {
-        by_grna <- cells_by_grna(tables[["assignment/assignments"]], rownames(grna), cells)
+        by_grna <- tables[["assign_grnas/assignments"]]$by_guide
         pooled <- group_cells(by_grna, grna_table)
         check(paste0(label, ": cells of each gRNA"), identical(ids_sha(by_grna, cells), expected$cells_by_grna_sha256))
         check(paste0(label, ": cells of each target (pooled over its gRNAs)"), identical(ids_sha(pooled$grna_group_idxs, cells), expected$cells_by_group_sha256))
@@ -34,29 +34,30 @@ for (expected_file in sort(Sys.glob("example/*/expected/*/expected.json"))) {
         }
     }
     if (!is.null(expected$cells_in_use_sha256)) {
-        kept <- tables[["qc/cells"]]
+        kept <- tables[["run_qc/cells"]]
         kept <- kept$in_use[match(cells, kept$cell_id)]
         check(paste0(label, ": cells in use"), identical(sha256_ids(cells[kept]), expected$cells_in_use_sha256))
         for (type in c("discovery", "positive_control")) {
             want <- expected[[paste0("n_ok_", type, "_pairs")]]
             if (is.numeric(want) && length(want) == 1L) {
-                check(paste0(label, ": ", type, " pairs passing QC"), n_pairs_passing(tables[[paste0("qc/", type, "_pair_qc")]], strategy) == want)
+                check(paste0(label, ": ", type, " pairs passing QC"), n_pairs_passing(tables[[paste0("run_qc/", type, "_pair_qc")]], strategy) == want)
             }
         }
     }
     if (!is.null(expected$control_groups)) {
-        groups <- split(tables[["calibration/negative_control_groups"]]$grna_id, tables[["calibration/negative_control_groups"]]$grna_group)
+        units <- unique(tables[["run_calibration_check/results"]][[if (strategy == "union") "grna_target" else "grna_id"]])
+        groups <- setNames(strsplit(units, "&", fixed = TRUE), units)
         check(paste0(label, ": the control groups sceptre formed"), identical(sort(names(groups), method = "radix"), as.character(unlist(expected$control_groups))))
         non_targeting <- grna_table$grna_id[grna_table$grna_target == "non-targeting"]
         check(paste0(label, ": every control group's members are non-targeting gRNAs, and are the ones its name lists"),
             all(mapply(function(group, members) all(members %in% non_targeting) && setequal(members, strsplit(group, "&", fixed = TRUE)[[1]]), names(groups), groups)))
     }
-    for (stage in c("calibration", "power", "discovery")) {
+    for (stage in c("run_calibration_check", "run_power_check", "run_discovery_analysis")) {
         path <- file.path(dirname(expected_file), paste0(stage, ".parquet"))
         if (!file.exists(path)) next
         want <- read_table(path)
         got <- tables[[paste0(stage, "/results")]]
-        if (stage != "power") got <- add_significant(got, records[[stage]]$significance_threshold)
+        if (stage != "run_power_check") got <- add_significant(got, records[[stage]]$significance_threshold)
         key <- unit_key(want)
         both <- merge(want, got, by = key, suffixes = c("_expected", ""))
         check(paste0(label, ": ", stage, " results cover the same pairs"), nrow(both) == nrow(want) && nrow(want) == nrow(got))

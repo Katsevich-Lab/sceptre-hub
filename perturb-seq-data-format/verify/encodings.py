@@ -112,7 +112,7 @@ def record(name, allowed, outcome):
     if allowed:
         results.add(name, outcome.startswith("correct"), outcome)
     elif name in expected:
-        results.add(name, True if expected[name] == outcome else f"CHANGED: {outcome}", f"forbidden kind; as expected: {expected[name]}")
+        results.add(name, outcome if expected[name] == outcome else f"CHANGED: {outcome}", f"forbidden kind; baseline: {expected[name]}")
     else:
         results.add(name, outcome, "forbidden kind; no expectation recorded")
     observed[name] = outcome

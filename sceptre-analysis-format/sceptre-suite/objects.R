@@ -1,8 +1,8 @@
 # The example analyses, run by sceptre on its own example data: a list of
 # sceptre_objects per dataset. Sourced by make_example.R and check.R.
-run_stages <- function(object, ..., through = "discovery", output_amount = 1) {
+run_stages <- function(object, ..., through = "run_discovery_analysis", output_amount = 1) {
     object <- object |> assign_grnas(parallel = FALSE, ...) |> run_qc()
-    if (through == "qc") return(object)
+    if (through == "run_qc") return(object)
     object |>
         run_calibration_check(parallel = FALSE, print_progress = FALSE, output_amount = output_amount) |>
         run_power_check(parallel = FALSE, print_progress = FALSE, output_amount = output_amount) |>
@@ -37,7 +37,7 @@ example_objects <- function() {
             singleton = parameters(side = "left", grna_integration_strategy = "singleton") |> run_stages(method = "thresholding"),
             # each gRNA tested on its own, then combined per target
             bonferroni = parameters(side = "left", grna_integration_strategy = "bonferroni") |> run_stages(method = "thresholding"),
-            stopped_after_qc = parameters(side = "left") |> run_stages(method = "thresholding", through = "qc"),
+            stopped_after_qc = parameters(side = "left") |> run_stages(method = "thresholding", through = "run_qc"),
             # sceptre's default assignment method at high MOI
             mixture_assignment = parameters(side = "left") |> run_stages(),
             # 40 pairs, keeping every resampled statistic (sceptre's largest output)
@@ -56,7 +56,7 @@ write_expected <- function(object, cells, folder) {
     sha256_text <- function(text) unname(tools::sha256sum(bytes = charToRaw(enc2utf8(text))))
     done <- called(object)
     expected <- list(captured_from = paste("sceptre", as.character(utils::packageVersion("sceptre"))), stages = I(done))
-    if ("assignment" %in% done) {
+    if ("assign_grnas" %in% done) {
         expected$cells_by_grna_sha256 <- sha256_text(ids_text(slot_of(object, "initial_grna_assignment_list")))
         raw <- slot_of(object, "grna_assignments_raw")
         expected$cells_by_group_sha256 <- sha256_text(ids_text(raw$grna_group_idxs))
@@ -64,13 +64,13 @@ write_expected <- function(object, cells, folder) {
         per_cell <- slot_of(object, "grnas_per_cell")
         if (length(per_cell) > 0L) expected$grnas_per_cell_sha256 <- sha256_text(paste(per_cell, collapse = ","))
     }
-    if ("qc" %in% done) {
+    if ("run_qc" %in% done) {
         expected$cells_in_use_sha256 <- sha256_ids(cells[slot_of(object, "cells_in_use")])
         expected$n_ok_discovery_pairs <- slot_of(object, "n_ok_discovery_pairs")
         expected$n_ok_positive_control_pairs <- slot_of(object, "n_ok_positive_control_pairs")
     }
-    if ("calibration" %in% done) expected$control_groups <- I(sort(unique(as.character(slot_of(object, "negative_control_pairs")$grna_group)), method = "radix"))
-    for (stage in intersect(c("calibration", "power", "discovery"), done)) {
+    if ("run_calibration_check" %in% done) expected$control_groups <- I(sort(unique(as.character(slot_of(object, "negative_control_pairs")$grna_group)), method = "radix"))
+    for (stage in intersect(c("run_calibration_check", "run_power_check", "run_discovery_analysis"), done)) {
         result <- as.data.frame(slot_of(object, result_slot[[stage]]), stringsAsFactors = FALSE)
         keep <- intersect(c("grna_target", "grna_id", "response_id", "p_value", "log_2_fold_change", "significant"), names(result))
         write_table(result[keep], file.path(folder, paste0(stage, ".parquet")), unit_key(result))

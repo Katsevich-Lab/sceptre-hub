@@ -2,32 +2,32 @@
  "$comment": "The tables of a sceptre analysis folder. Both prototype libraries and both validators read this file. SPEC.md rules A7 to A14 are the rules; this file is their machine-readable form. A table's name is its path in the analysis folder, without `.parquet`.",
  "format": "0.1",
  "stages": [
-  "parameters",
-  "assignment",
-  "qc",
-  "calibration",
-  "power",
-  "discovery"
+  "set_analysis_parameters",
+  "assign_grnas",
+  "run_qc",
+  "run_calibration_check",
+  "run_power_check",
+  "run_discovery_analysis"
  ],
  "stage_rank": {
-  "parameters": 1,
-  "assignment": 2,
-  "qc": 3,
-  "calibration": 4,
-  "power": 4,
-  "discovery": 4
+  "set_analysis_parameters": 1,
+  "assign_grnas": 2,
+  "run_qc": 3,
+  "run_calibration_check": 4,
+  "run_power_check": 4,
+  "run_discovery_analysis": 4
  },
  "descriptions": {
   "analysis": "one analysis of a data file",
   "analysis.json": "which data file this analysis belongs to, and which modality it tests",
-  "record.json": "the stage's settings and its list of files; written last, so a folder without one did not finish",
+  "record.json": "the stage’s settings and provenance, written after its outputs",
   "stages": {
-   "parameters": "what the user asked to test",
-   "assignment": "which cells received which gRNA",
-   "qc": "which cells and pairs passed quality control",
-   "calibration": "tests of negative-control pairs, which should find nothing",
-   "power": "tests of positive-control pairs, which should find their known effects",
-   "discovery": "tests of the discovery pairs"
+   "set_analysis_parameters": "what the user asked to test",
+   "assign_grnas": "which cells received which gRNA",
+   "run_qc": "which cells and pairs passed quality control",
+   "run_calibration_check": "tests of negative-control pairs, which should find nothing",
+   "run_power_check": "tests of positive-control pairs, which should find their known effects",
+   "run_discovery_analysis": "tests of the discovery pairs"
   },
   "fits": "a cache of regression fits shared by the testing stages; not a stage, and deleting it changes no result",
   "part": "the fits one job added; the file says inside how they were made"
@@ -55,9 +55,9 @@
  },
  "tables": [
   {
-   "name": "parameters/discovery_pairs",
+   "name": "set_analysis_parameters/discovery_pairs",
    "description": "the pairs to test, as the user gave them",
-   "stage": "parameters",
+   "stage": "set_analysis_parameters",
    "required": true,
    "key": [
     "grna_target",
@@ -78,9 +78,9 @@
    ]
   },
   {
-   "name": "parameters/positive_control_pairs",
+   "name": "set_analysis_parameters/positive_control_pairs",
    "description": "pairs with a known effect, as the user gave them",
-   "stage": "parameters",
+   "stage": "set_analysis_parameters",
    "required": true,
    "key": [
     "grna_target",
@@ -101,9 +101,9 @@
    ]
   },
   {
-   "name": "parameters/cell_covariates",
+   "name": "set_analysis_parameters/cell_covariates",
    "description": "covariates of the cells that this analysis brings, beside those of the data file",
-   "stage": "parameters",
+   "stage": "set_analysis_parameters",
    "required": false,
    "key": [
     "cell_id"
@@ -123,49 +123,9 @@
    ]
   },
   {
-   "name": "assignment/assignments",
-   "description": "which gRNA is in which cell: one row per gRNA assigned to a cell",
-   "stage": "assignment",
-   "required": true,
-   "key": [
-    "grna_id",
-    "cell_id"
-   ],
-   "extra_columns": "ignored",
-   "columns": [
-    {
-     "name": "grna_id",
-     "type": "string",
-     "required": true
-    },
-    {
-     "name": "cell_id",
-     "type": "string",
-     "required": true
-    }
-   ]
-  },
-  {
-   "name": "assignment/flagged_cells",
-   "description": "cells the assignment method judges not to carry exactly one gRNA",
-   "stage": "assignment",
-   "required": false,
-   "key": [
-    "cell_id"
-   ],
-   "extra_columns": "ignored",
-   "columns": [
-    {
-     "name": "cell_id",
-     "type": "string",
-     "required": true
-    }
-   ]
-  },
-  {
-   "name": "qc/cells",
+   "name": "run_qc/cells",
    "description": "every cell, and whether it passed quality control",
-   "stage": "qc",
+   "stage": "run_qc",
    "required": true,
    "key": [
     "cell_id"
@@ -185,9 +145,9 @@
    ]
   },
   {
-   "name": "qc/discovery_pair_qc",
+   "name": "run_qc/discovery_pair_qc",
    "description": "every discovery pair, and whether it passed quality control",
-   "stage": "qc",
+   "stage": "run_qc",
    "required": true,
    "key": [
     "grna_target",
@@ -235,9 +195,9 @@
    "pass_qc_from_counts": "A10.4"
   },
   {
-   "name": "qc/positive_control_pair_qc",
+   "name": "run_qc/positive_control_pair_qc",
    "description": "every positive-control pair, and whether it passed quality control",
-   "stage": "qc",
+   "stage": "run_qc",
    "required": true,
    "key": [
     "grna_target",
@@ -285,32 +245,9 @@
    "pass_qc_from_counts": "A10.4"
   },
   {
-   "name": "calibration/negative_control_groups",
-   "description": "the groups of non-targeting gRNAs tested as if they were targets",
-   "stage": "calibration",
-   "required": true,
-   "key": [
-    "grna_group",
-    "grna_id"
-   ],
-   "extra_columns": "ignored",
-   "columns": [
-    {
-     "name": "grna_group",
-     "type": "string",
-     "required": true
-    },
-    {
-     "name": "grna_id",
-     "type": "string",
-     "required": true
-    }
-   ]
-  },
-  {
-   "name": "calibration/results",
+   "name": "run_calibration_check/results",
    "description": "test results for the negative-control pairs",
-   "stage": "calibration",
+   "stage": "run_calibration_check",
    "required": true,
    "key": [
     "grna_target",
@@ -423,9 +360,9 @@
    ]
   },
   {
-   "name": "power/results",
+   "name": "run_power_check/results",
    "description": "test results for the positive-control pairs",
-   "stage": "power",
+   "stage": "run_power_check",
    "required": true,
    "key": [
     "grna_target",
@@ -537,9 +474,9 @@
    ]
   },
   {
-   "name": "discovery/results",
+   "name": "run_discovery_analysis/results",
    "description": "test results for the discovery pairs",
-   "stage": "discovery",
+   "stage": "run_discovery_analysis",
    "required": true,
    "key": [
     "grna_target",
@@ -651,9 +588,9 @@
    ]
   },
   {
-   "name": "calibration/resamples",
+   "name": "run_calibration_check/resamples",
    "description": "the resampled test statistics behind the calibration results",
-   "stage": "calibration",
+   "stage": "run_calibration_check",
    "required": false,
    "key": [
     "grna_target",
@@ -692,9 +629,9 @@
    "row_group_rule": "A12.7"
   },
   {
-   "name": "power/resamples",
+   "name": "run_power_check/resamples",
    "description": "the resampled test statistics behind the power results",
-   "stage": "power",
+   "stage": "run_power_check",
    "required": false,
    "key": [
     "grna_target",
@@ -732,9 +669,9 @@
    "row_group_rule": "A12.7"
   },
   {
-   "name": "discovery/resamples",
+   "name": "run_discovery_analysis/resamples",
    "description": "the resampled test statistics behind the discovery results",
-   "stage": "discovery",
+   "stage": "run_discovery_analysis",
    "required": false,
    "key": [
     "grna_target",
@@ -805,7 +742,7 @@
   "folder": "fits/response",
   "identity_key": "sceptre_fit_identity",
   "identity_schema": "fits.schema.json",
-  "cleared_with": "qc",
+  "cleared_with": "run_qc",
   "$comment": "A cache shared by the testing stages. Not listed in any stage record. The folder holds part files only. Each part says how its fits were made, as JSON text under `identity_key` in the Parquet file's key-value metadata, conforming to `identity_schema`. A reader uses a part only if that identity is its own. Cleared when the qc stage or an earlier one is rerun. `fits/grna` is reserved."
  }
 }

@@ -41,6 +41,13 @@ for (folder in sort(Sys.glob("verify/out/random/seed-*"))) {
     back <- read_as_sce(screen)
     rhdf5::h5closeAll()
     fmt_init_analysis(analysis, screen_link(back), "rna")
+    # R's actual model.matrix is the comparison for Python's formula expansion.
+    for (rhs in c("~log(rna_n_umis + 1) + batch", "~0 + batch + log(rna_n_umis + 1)")) {
+        frame <- model_columns(screen, "rna", rhs, NULL)
+        matrix <- design_matrix(rhs, frame)
+        write_json(list(columns = I(colnames(matrix)), values = unname(matrix)),
+                   file.path(folder, if (startsWith(rhs, "~0")) "design-full.json" else "design-reference.json"))
+    }
     pairs <- data.frame(grna_target = vapply(inputs$pairs, `[[`, "", 1L), response_id = vapply(inputs$pairs, `[[`, "", 2L))
     results_table <- data.frame(
         grna_target = vapply(inputs$results, function(r) r$grna_target, ""), response_id = vapply(inputs$results, function(r) r$response_id, ""),
@@ -49,17 +56,17 @@ for (folder in sort(Sys.glob("verify/out/random/seed-*"))) {
         fold_change = missing_to(lapply(inputs$results, `[[`, "fold_change"), NA_real_), se_fold_change = missing_to(lapply(inputs$results, `[[`, "se_fold_change"), NA_real_),
         log_2_fold_change = missing_to(lapply(inputs$results, `[[`, "log_2_fold_change"), NA_real_)
     )
-    fmt_write_stage(analysis, "parameters", list(settings = settings, design = list(terms = I(c("(Intercept)", "log(rna_n_umis)", "batchb1")))),
-        list("parameters/discovery_pairs" = pairs, "parameters/positive_control_pairs" = pairs[0, ]), provenance)
-    fmt_write_stage(analysis, "assignment", list(settings = list(method = "thresholding", hyperparameters = list(threshold = 5L))),
-        list("assignment/assignments" = data.frame(grna_id = vapply(inputs$assignments, `[[`, "", 1L), cell_id = vapply(inputs$assignments, `[[`, "", 2L))), provenance)
-    fmt_write_stage(analysis, "qc", list(settings = list(response_n_umis_range = c(0.01, 0.99), response_n_nonzero_range = c(0.01, 0.99), p_mito_threshold = 0.2, n_nonzero_trt_thresh = 7L, n_nonzero_cntrl_thresh = 7L, B3 = 0L)),
-        list("qc/cells" = data.frame(cell_id = cells, in_use = unlist(inputs$in_use)),
-            "qc/discovery_pair_qc" = results_table[qc_columns],
-            "qc/positive_control_pair_qc" = results_table[0, qc_columns]), provenance)
+    fmt_write_stage(analysis, "set_analysis_parameters", list(settings = settings),
+        list("set_analysis_parameters/discovery_pairs" = pairs, "set_analysis_parameters/positive_control_pairs" = pairs[0, ]), provenance)
+    fmt_write_stage(analysis, "assign_grnas", list(settings = list(method = "thresholding", hyperparameters = list(threshold = 5L))),
+        list("assign_grnas/assignments" = list(cells = cells, flagged = rep(FALSE, length(cells)), by_guide = cells_by_grna(data.frame(grna_id = vapply(inputs$assignments, `[[`, "", 1L), cell_id = vapply(inputs$assignments, `[[`, "", 2L)), grnas, cells))), provenance)
+    fmt_write_stage(analysis, "run_qc", list(settings = list(response_n_umis_range = c(0.01, 0.99), response_n_nonzero_range = c(0.01, 0.99), p_mito_threshold = 0.2, n_nonzero_trt_thresh = 7L, n_nonzero_cntrl_thresh = 7L, B3 = 0L)),
+        list("run_qc/cells" = data.frame(cell_id = cells, in_use = unlist(inputs$in_use)),
+            "run_qc/discovery_pair_qc" = results_table[qc_columns],
+            "run_qc/positive_control_pair_qc" = results_table[0, qc_columns]), provenance)
     called <- results_table$p_value[!is.na(results_table$p_value) & results_table$p_value < 0.2]
-    fmt_write_stage(analysis, "discovery", list(settings = stats::setNames(list(), character()), significance_threshold = if (length(called)) max(called)),
-        list("discovery/results" = results_table), provenance)
+    fmt_write_stage(analysis, "run_discovery_analysis", list(settings = stats::setNames(list(), character()), significance_threshold = if (length(called)) max(called)),
+        list("run_discovery_analysis/results" = results_table), provenance)
     fits <- data.frame(response_id = vapply(inputs$fits, function(f) f$response_id, ""), theta = vapply(inputs$fits, function(f) f$theta, numeric(1)))
     fits$coefficients <- lapply(inputs$fits, function(f) as.numeric(unlist(f$coefficients)))
     fmt_write_fits(analysis, fits[c("response_id", "coefficients", "theta")], list(screen_id = inputs$id, formula = formula,
@@ -97,12 +104,14 @@ for (folder in sort(Sys.glob("verify/out/random/seed-*"))) {
         identical(as.character(table$grna_target), unlist(inputs$grna_target)) && isTRUE(all.equal(as.numeric(table$target_start), as.numeric(missing_to(inputs$target_start, NA_integer_)))) &&
             identical(as.character(table$target_chr), missing_to(inputs$target_chr, NA_character_)))
     saved <- fmt_read_analysis(file.path(folder, "analysis-python"))
-    got <- saved$tables[["discovery/results"]]
+    got <- saved$tables[["run_discovery_analysis/results"]]
     want <- results_table[byte_order(results_table, c("grna_target", "response_id")), ]
     equal <- all(vapply(names(want), function(column) identical(is.na(got[[column]]), is.na(want[[column]])) && identical(got[[column]][!is.na(want[[column]])], want[[column]][!is.na(want[[column]])]), logical(1)))
     check(paste0(seed, ": results read from Python's analysis equal the source, to the last bit"), equal)
 }
 
+# A one-cell, one-guide screen with no calls still has both axes and its flag.
+write_calls("verify/out/empty-r.h5ad", list(cells = "cell", by_guide = list(guide = integer()), flagged = TRUE))
 # A plain round trip of an analysis folder in R: read it, write every stage and
 # the fits again to a new folder, and compare.
 source_folder <- "example/highmoi/analyses/left_sided"
@@ -112,7 +121,7 @@ unlink(copy, recursive = TRUE)
 fmt_init_analysis(copy, saved$screen, saved$response_modality)
 for (stage in names(saved$stages)) {
     record <- saved$stages[[stage]]
-    names_listed <- paste0(stage, "/", sub("\\.parquet$", "", vapply(record$files, function(f) f$path, character(1))))
+    names_listed <- names(saved$tables)[startsWith(names(saved$tables), paste0(stage, "/"))]
     fmt_write_stage(copy, stage, record[setdiff(names(record), c("stage", "provenance", "files"))], saved$tables[names_listed], record$provenance)
 }
 fmt_write_fits(copy, saved$tables[[FITS]], saved$fits_identity)

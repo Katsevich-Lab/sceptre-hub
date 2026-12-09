@@ -51,18 +51,16 @@ A format for storing a sceptre analysis on disk: the settings, the gRNA
 assignments, the quality control and the results, stage by stage. It stores
 exactly what sceptre, the R package, computes today (version 0.99.1): the same
 stages, the same settings under the same names, and the same columns in the
-results. An analysis written by sceptre can then be read, checked and
-continued by pysceptre (the Python package) or by the Nextflow pipeline, and
-the other way round.
+results. The shared layout is intended for R, PySCEPTRE and Nextflow. The reference readers and writers live in the Hub.
 
 An analysis is one folder, and it is an analysis of one data file in the
 [Perturb-seq data file format](../perturb-seq-data-format/overview.qmd),
 which this format builds on. The folder holds one small file, `analysis.json`,
 that says which data file it belongs to, one subfolder for each stage that has
 finished, and a cache of saved model fits. The six stages are sceptre's:
-`parameters`, `assignment` and `qc`, in that order, and then the three testing
-stages `calibration`, `power` and `discovery`, none of which needs another.
-Tables are [Parquet](https://parquet.apache.org) files and records are JSON.
+`set_analysis_parameters`, `assign_grnas` and `run_qc`, in that order, and then the three testing
+stages `run_calibration_check`, `run_power_check` and `run_discovery_analysis`, none of which needs another.
+Assignments use AnnData H5AD. Tables use Parquet and records use JSON.
 The [example](#example) below is such a folder, opened up.
 
 The rules are in the
@@ -102,7 +100,7 @@ was one, the alternative it was chosen over.
 <details class="fold">
 <summary><strong>An analysis names its data file by identifier.</strong> <span class="where">A1</span></summary>
 
-- **The choice.** `analysis.json` records the data file's `dataset_id`, its numbers of cells, responses and gRNAs, a hash of each list of identifiers, the data file format's version, and which modality is the response. Software refuses a data file for which the identifier, counts or hashes differ.
+- **The choice.** `analysis.json` names the response modality and records the dataset ID and one fingerprint of the ordered cell, response and guide IDs. Readers verify both against the supplied screen.
 - **Why.** The data file can then be moved, copied or kept on a server, and an analysis still knows whether it is being given the right one.
 - **A consequence.** A subset of a data file is a different data file, and an analysis of the whole is refused on it.
 - **Not caught.** A value edited in place in a data file whose identifiers are unchanged.
@@ -121,7 +119,7 @@ was one, the alternative it was chosen over.
 <details class="fold">
 <summary><strong>One folder per stage, with a record written last.</strong> <span class="where">A2</span></summary>
 
-- **The choice.** Each completed stage has a folder holding its tables and `record.json`: the stage's settings, provenance and list of files. The record is written after the tables.
+- **The choice.** Each completed stage has a folder holding its tables and `record.json`: the stage's settings and provenance. The record is written after the tables.
 - **Why.** No file is ever rewritten. The record marks the stage as finished, so a folder without one is a stage that did not finish. Calibration, power and discovery do not depend on one another and could run at once without racing for one file. Rerunning a stage is deleting its folder.
 - **Instead of.** One settings file rewritten by every stage, or tables grouped by kind with stage ownership recorded elsewhere.
 
@@ -136,10 +134,9 @@ was one, the alternative it was chosen over.
 </details>
 
 <details class="fold">
-<summary><strong>Assignments are a table of (gRNA, cell) rows, not a matrix.</strong> <span class="where">A8</span></summary>
+<summary><strong>Assignments are a labelled sparse matrix.</strong> <span class="where">A8</span></summary>
 
-- **Why.** The assignment belongs to an analysis, not to the data. The table is tiny next to the counts, parallel jobs can each write a part, and another tool can hand in a plain two-column table. A table of 10 million rows reads in about 8 seconds in Python and 10 in R.
-- **Instead of.** A 0/1 cells × gRNAs matrix in the data file, which is what the IGVF consortium's pipeline, pertpy (the perturbation package of the Python single-cell ecosystem) and pysceptre use. The two hold the same information.
+The assignment stage writes `assignments.h5ad`. Its rows are all screen cells and its columns are all guides. A stored 1 records a call. Column compression allows a reader to retrieve one guide’s cells directly. The cell table also records whether assignment flagged each cell for exclusion at QC. Parallel workers can produce intermediate parts and gather them into this file.
 
 </details>
 
@@ -164,7 +161,7 @@ was one, the alternative it was chosen over.
 <details class="fold">
 <summary><strong>An analysis can bring covariates of its own.</strong> <span class="where">A14</span></summary>
 
-- **The choice.** An optional table, `parameters/cell_covariates.parquet`, with one row per cell and one column per covariate. A formula may name its columns beside the data file's.
+- **The choice.** An optional table, `set_analysis_parameters/cell_covariates.parquet`, with one row per cell and one column per covariate. A formula may name its columns beside the data file's.
 - **Why.** The data file holds nothing a method computed, so a cell-cycle score, a cluster or a cell-type label is kept here. The table also carries the count summaries when a data file does not store them.
 - **The rule.** Every covariate of a formula is found in exactly one place: the data file or this table.
 - **Kinds.** A covariate here is a number or text. In a data file a text covariate is stored as a categorical; in a Parquet table plain text is read correctly by both languages.
@@ -174,8 +171,7 @@ was one, the alternative it was chosen over.
 <details class="fold">
 <summary><strong>The design matrix is not stored, and formulas are additive only.</strong> <span class="where">A14</span></summary>
 
-- **The choice.** The parameters record holds the formula text and the names of the matrix's columns. Each language rebuilds the matrix and checks those names.
-- **What is checked.** The names of the matrix's columns, such as `batchbatch_2`, which carry the factor levels, the baseline level and the order of terms. A reader that rebuilds the matrix and gets other names refuses the analysis.
+- **The choice.** The parameters record holds the formula. Each language rebuilds the matrix using the specified treatment coding and column order. The cross-language checks compare the column names and numerical values.
 - **Evidence.** On the example, R and pysceptre build matrices that are equal to the last bit on one machine.
 - **Cost.** Only additive formulas of covariates, `log(x)` and `log(x + 1)` can be saved. An analysis with an interaction or a spline cannot be.
 - **No hash of the matrix.** A hash of exact values would fail on a correct matrix, because a logarithm's last bit differs between macOS and Linux (measured). A check that survives this can be added later.
@@ -210,7 +206,7 @@ was one, the alternative it was chosen over.
 <details class="fold">
 <summary><strong>A table can be a folder of part files.</strong> <span class="where">A7</span></summary>
 
-- **The choice.** A table is one file or a folder of part files with the same columns. Each parallel job writes a part of its own, under a name of its choosing, and nothing is gathered into one file afterwards. The stage's record, written last, lists the table and its total number of rows.
+- **The choice.** A table is one file or a folder of part files with the same columns. Each parallel job writes a part of its own, under a name of its choosing, and nothing is gathered into one file afterwards. The writer publishes the stage record last. Readers find the table at its standard path and check row coverage wherever the expected keys are known.
 - **Not tried yet.** No pipeline has written part files. Whether this fits how the Nextflow pipeline splits and gathers its work is open.
 
 </details>
@@ -218,7 +214,7 @@ was one, the alternative it was chosen over.
 <details class="fold">
 <summary><strong><code>B3</code> is recorded wherever sceptre may change it.</strong> <span class="where">A3</span></summary>
 
-- **The choice.** The resampling budget `B3` is in the records of `parameters`, `qc` and `calibration`, and the value in the latest record that has one is in force.
+- **The choice.** The resampling budget `B3` is in the records of `set_analysis_parameters`, `run_qc` and `run_calibration_check`, and the value in the latest record that has one is in force.
 - **Why.** In sceptre, `run_qc()` and `run_calibration_check()` may each change it, so the budget a testing stage uses depends on which functions were called before it.
 - **Instead of.** Each testing stage recording the value it used.
 
@@ -272,7 +268,7 @@ analysis <- read_sceptre_object(data_file, "example/highmoi/analyses/left_sided"
 print(analysis)
 ```
 
-No package is needed to read the files themselves. The tables are Parquet and
+No package is needed to read the files themselves. The assignment matrix is H5AD, the tables are Parquet and
 the records are JSON, so any tool that reads those can use an analysis without
 sceptre.
 
@@ -370,7 +366,7 @@ this page was rendered after.
 print(nt.status({
     "conformance": "Both validators report exactly the expected rules on every conformance case",
     "independent-readers": "Tools that know nothing of this format read the example tables: pandas, polars and duckdb in Python; arrow in R",
-    "encodings": "Every kind of table column, written by each language's standard Parquet library and read by the other's",
+    "encodings": "Supported Parquet column encodings, written in one language and read in the other",
     "derived": "What software works out from the files (cells per gRNA and per target, cells in use, pairs passing quality control, significance, control groups) equals what sceptre computed for the same analysis. sceptre's values were recorded once, in `example/*/expected/`, and the check compares against that record",
     "two-writers": "R and Python each write the same random content, a data file and an analysis of it. The files are compared value by value, and each language reads the other's files and gets the content back",
     "writers": "What a writer must do beyond producing a conforming folder: a stage written again after a failed attempt leaves nothing of the first attempt",

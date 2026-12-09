@@ -18,7 +18,7 @@ record <- function(name, allowed, outcome) {
     if (allowed) {
         check(name, startsWith(outcome, "correct"), outcome)
     } else if (!is.null(expected[[name]])) {
-        check(name, if (identical(expected[[name]], outcome)) TRUE else paste("CHANGED:", outcome), paste("forbidden kind; as expected:", expected[[name]]))
+        check(name, if (identical(expected[[name]], outcome)) outcome else paste("CHANGED:", outcome), paste("forbidden kind; baseline:", expected[[name]]))
     } else {
         check(name, outcome, "forbidden kind; no expectation recorded")
     }

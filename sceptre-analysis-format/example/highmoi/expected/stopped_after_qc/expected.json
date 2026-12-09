@@ -1,6 +1,10 @@
 {
   "captured_from": "sceptre 0.99.1",
-  "stages": ["parameters", "assignment", "qc"],
+  "stages": [
+    "set_analysis_parameters",
+    "assign_grnas",
+    "run_qc"
+  ],
   "cells_by_grna_sha256": "d0b36bd979a4336992f732337c1348f40519520cc76ff28be729e872bdcdc5e8",
   "cells_by_group_sha256": "c2a05f52b377c23aa74715640ad2ff2aef3e57067e580378e7c25c401637474e",
   "cells_by_control_grna_sha256": "37a71c20a4e8700d5280c00689a272b1d4ab4b8b2c6371998308c5b278974579",

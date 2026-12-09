@@ -21,6 +21,7 @@ class Results:
         self.add("neither sceptre nor pysceptre was loaded", not loaded, ", ".join(loaded))
         (OUT / "results" / f"{self.name}-python.json").write_text(json.dumps(self.rows, indent=1) + "\n")
         failed = [r for r in self.rows if r["result"] == "fail"]
-        print(f"{self.name} (Python): {len(self.rows) - len(failed)} of {len(self.rows)} checks pass")
+        passed = sum(r["result"] == "pass" for r in self.rows)
+        print(f"{self.name} (Python): {passed} of {passed + len(failed)} checks pass")
         for r in failed:
             print("  FAIL", r["check"], "-", r["detail"])

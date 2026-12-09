@@ -12,6 +12,7 @@ save_results <- function(name) {
     check("neither sceptre nor pysceptre was loaded", !"sceptre" %in% loadedNamespaces())
     writeLines(jsonlite::toJSON(results, auto_unbox = TRUE, pretty = TRUE), file.path("verify/out/results", paste0(name, "-r.json")))
     failed <- Filter(function(r) r$result == "fail", results)
-    cat(name, " (R): ", length(results) - length(failed), " of ", length(results), " checks pass\n", sep = "")
+    passed <- sum(vapply(results, function(r) r$result == "pass", logical(1)))
+    cat(name, " (R): ", passed, " of ", passed + length(failed), " checks pass\n", sep = "")
     for (r in failed) cat("  FAIL ", r$check, " - ", r$detail, "\n", sep = "")
 }

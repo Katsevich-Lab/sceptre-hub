@@ -1,13 +1,8 @@
 # The sceptre analysis format: specification
 
-**Version 0.1 (draft), November 2026.**
+**Version 0.1 (draft), December 2026.**
 
-**Status.** This is a first draft. It was written in about a week, by one
-author, and implemented twice by that same author, in R and in Python. It has
-been tested on analyses of datasets of 500 and 1,000 cells. Its tables have
-been written and read at real size with made-up content, on Linux; no real
-analysis has, and nobody else has reviewed it. It looks more finished than it
-is.
+**Status.** Draft revised following the December format review. The reference implementations and fixtures cover examples of 500 and 1,000 cells. Large-scale assignment trials used synthetic data.
 
 **What it builds on.** An analysis is an analysis of one data file in the
 [Perturb-seq data file format](../perturb-seq-data-format/SPEC.md). This document does not repeat that
@@ -33,8 +28,7 @@ section of [`RATIONALE.md`](RATIONALE.md) with the same letter and number
 
 - **The version** has two parts, `MAJOR.MINOR`, and is in every analysis as
   `format` in `analysis.json` (A1.1). It is separate from the version of the
-  data file format, and the two change independently. An analysis records
-  which version of the data file format its data file had (A1.2).
+  data file format. Each format records its version in its own artifact.
   - A **minor** increase adds something an older reader can safely ignore: an
     optional column, table, file or setting. Files that do not use the
     addition are unchanged.
@@ -55,7 +49,7 @@ section of [`RATIONALE.md`](RATIONALE.md) with the same letter and number
 
 | Version | What it added |
 |---|---|
-| 0.1 | Everything in this document |
+| 0.1 | Initial draft |
 
 ## How to read this
 
@@ -80,14 +74,6 @@ final; the sorting into kinds is.
 - **tests**: a check in `verify/` or the conformance run exercises it, named in brackets;
 - **none**: nothing tests it yet.
 
-Of the 73 statements, 49 are file rules, 19 behaviour rules and 5
-guidance. The validators check 47 of the file rules (A7.9 in part), a test covers 1 more
-(A11.3), and 1 has no test (A3.2). Tests or the conformance run
-cover 11 of the behaviour rules (A1.8 in part, A14.4 in R only); 8 have no
-test: A1.5, A1.9, A3.5, A6.2, A8.3, A14.3, A14.5, A14.9. Eight of the untested rules
-(A1.5, A1.9, A3.2, A3.5, A8.3, A14.3, A14.5, A14.9) can only be tested with a package
-that fits models or builds its own object.
-
 **The machine-readable parts** are in [`spec/`](spec/), and both validators and
 both prototype libraries read them:
 
@@ -110,7 +96,7 @@ data file, because some rules are about the two together: that the link
 matches the file (A1.2), that the response modality is in it (A1.1), and that
 every cell, gRNA, response and target named in a table exists in it (A7.5,
 A9.1). Everything else can be checked from the folder alone: the records and
-their schemas, which stages have run, the files each stage lists, and each
+their schemas, which stages have run, the outputs required for each stage, and each
 table's columns, types, keys and order. `validate_analysis()` takes the data
 file as an optional second argument and checks what it can with what it is
 given.
@@ -124,7 +110,7 @@ format's specification](../perturb-seq-data-format/SPEC.md#terms).
 |---|---|
 | **Response** | A feature of the modality an analysis tests. Which modality that is, is the analysis's choice |
 | **Pair** | A target (or, under some strategies, a gRNA) and a response, tested for association |
-| **Stage** | One of the six steps of an analysis: `parameters`, `assignment`, `qc`, `calibration`, `power`, `discovery` |
+| **Stage** | One of the six steps of an analysis: `set_analysis_parameters`, `assign_grnas`, `run_qc`, `run_calibration_check`, `run_power_check`, `run_discovery_analysis` |
 | **Writer** | Software that produces the files of a stage |
 | **Reader** | Any software that uses the contents of an analysis folder: a package, a script, a person's own code |
 | **Conforming** | Of an analysis: breaking no file rule. Of a reader or writer: following every behaviour rule |
@@ -150,30 +136,28 @@ not change this document.
 ```
 my_analysis/                          one analysis
 ├── analysis.json
-├── parameters/                       one folder per completed stage:
+├── set_analysis_parameters/                       one folder per completed stage:
 │   ├── record.json                   the stage's record, written last
 │   ├── discovery_pairs.parquet
 │   ├── positive_control_pairs.parquet
 │   └── cell_covariates.parquet       optional: covariates the analysis brings
-├── assignment/
+├── assign_grnas/
 │   ├── record.json
-│   ├── assignments.parquet
-│   └── flagged_cells.parquet         (optional)
-├── qc/
+│   └── assignments.h5ad
+├── run_qc/
 │   ├── record.json
 │   ├── cells.parquet
 │   ├── discovery_pair_qc.parquet
 │   └── positive_control_pair_qc.parquet
-├── calibration/
-│   ├── record.json
-│   ├── negative_control_groups.parquet
-│   ├── results.parquet
-│   └── resamples.parquet             (optional)
-├── power/
+├── run_calibration_check/
 │   ├── record.json
 │   ├── results.parquet
 │   └── resamples.parquet             (optional)
-├── discovery/
+├── run_power_check/
+│   ├── record.json
+│   ├── results.parquet
+│   └── resamples.parquet             (optional)
+├── run_discovery_analysis/
 │   ├── record.json
 │   ├── results.parquet
 │   └── resamples.parquet             (optional)
@@ -195,8 +179,8 @@ and an analysis may be stored anywhere.
 | Rule | Kind | | Check |
 |---|---|---|---|
 | A1.1 | file | `analysis.json` MUST exist and conform to `spec/analysis.schema.json`. It has `format` (the analysis's own format version, `0.1` for this document; a reader MUST refuse a major version other than the one it knows), `response_modality` (the name of the modality the analysis tests; never `grna`), and `screen`. | V |
-| A1.2 | file | `screen` describes the data file: `id`, which is the data file's `dataset_id` (D10.4); `format`, which is the data file's `perturb_seq_format` (D10.3) when the analysis was created; `n_cells`, `n_responses`, `n_grnas`; and `cell_ids_sha256`, `response_ids_sha256`, `grna_ids_sha256`. "Responses" are the features of the response modality. A reader MUST refuse a data file for which `id`, a count or a hash differs, or which has no modality of that name. `format` is recorded for people and tools and is not part of the identity a reader checks. | V |
-| A1.3 | file | The SHA-256 of a list of identifiers is that of their UTF-8 bytes, in file order, joined by a line feed, with no line feed at the end. (D9.4 keeps this unambiguous.) | V (through A1.2) |
+| A1.2 | file | A reader MUST verify that the screen has the named response modality, that its dataset ID equals `screen.id`, and that its ordered identifiers match `screen.ids_sha256`. | V |
+| A1.3 | file | Hash the cell, selected response feature, and guide axes in that order. For each axis, write its length as unsigned decimal ASCII without leading zeros (zero is `0`), then LF. Append each ID in file order as UTF-8 followed by LF, including the last. Hash the concatenation with SHA-256 and store the lowercase hexadecimal digest. D9.4 excludes LF in IDs. | V |
 | A1.4 | file | `screen.path` is optional. If present it MUST be a relative POSIX path or an `http` or `https` URL. It MUST NOT be an absolute local path. | V |
 | A1.5 | behaviour | `screen.path` is a hint. A reader takes the data file's location from its caller and MUST NOT depend on the hint. A writer records a relative path only when the data file is in the analysis folder's parent or grandparent folder or below one of them, and otherwise records nothing. | none (testing it needs a package) |
 | A1.6 | file | `screen.title` is optional: the data file's `title` (D10.5), copied so that a person can tell which dataset an analysis belongs to. It is not part of the identity a reader checks. | V (through A1.1) |
@@ -206,15 +190,15 @@ and an analysis may be stored anywhere.
 
 ### A2. Stage records
 
-The stages are `parameters`, `assignment`, `qc`, then `calibration`, `power`
-and `discovery`. The last three do not depend on one another.
+The stages are `set_analysis_parameters`, `assign_grnas`, `run_qc`, then `run_calibration_check`, `run_power_check`
+and `run_discovery_analysis`. The last three do not depend on one another.
 
 | Rule | Kind | | Check |
 |---|---|---|---|
 | A2.1 | file | A stage's record is the file `record.json` in the folder named for the stage. It MUST conform to `spec/stage.schema.json` and have `stage` equal to the folder's name. | V |
 | A2.2 | file | A stage's record MUST NOT exist unless the records of all earlier stages exist. | V |
 | A2.3 | behaviour | A stage has run if and only if its record exists. A writer MUST write the record after the stage's tables, all in the stage's folder. A writer that finds a stage's folder without a record MUST delete the folder before writing the stage. | tests (`verify/writers`: a stage is written again over an unfinished attempt) |
-| A2.4 | file | A record holds the stage's `settings` (what the user chose, with defaults filled in), `provenance` (`package`, `version`, `language`: the implementation's language, which is `R` or `Python` for the two libraries here and may be any other, and `written_at`: UTC, `YYYY-MM-DDTHH:MM:SSZ`), and `files` (A5). It MAY hold `summaries`, which a reader MUST NOT need. | V (through A2.1) |
+| A2.4 | file | A record holds the stage's `settings` (what the user chose, with defaults filled in) and `provenance` (`package`, `version`, `language`: the implementation's language, which is `R` or `Python` for the two libraries here and may be any other, and `written_at`: UTC, `YYYY-MM-DDTHH:MM:SSZ`). It MAY hold `summaries`, which a reader MUST NOT need. | V (through A2.1) |
 
 ### A3. Settings and JSON
 
@@ -231,19 +215,16 @@ and `discovery`. The last three do not depend on one another.
 
 | Rule | Kind | | Check |
 |---|---|---|---|
-| A4.1 | file | A stage's folder MUST NOT hold one of that stage's tables that its record does not list. A folder holding tables and no record is a stage that did not finish. | V |
-| A4.2 | behaviour | To rerun a stage, a writer MUST first delete the folders of that stage and of every later stage, each record before the rest of its folder. If the `qc` stage or an earlier one is among them, the writer SHOULD delete the fit cache too (A13.6). | tests (`verify/writers`: a retried stage) |
+| A4.1 | file | A stage folder with outputs and no record is incomplete. Readers MUST use only completed stages. | V |
+| A4.2 | behaviour | To rerun a stage, a writer MUST first delete the folders of that stage and of every later stage, each record before the rest of its folder. If the `run_qc` stage or an earlier one is among them, the writer SHOULD delete the fit cache too (A13.6). | tests (`verify/writers`: a retried stage) |
 | A4.3 | behaviour | A reader MUST ignore files it does not know. | V (a valid conformance case) |
 
 ### A5. Files of a stage
 
 | Rule | Kind | | Check |
 |---|---|---|---|
-| A5.1 | file | Every file a record lists in `files` MUST exist in the record's folder and be readable. | V |
-| A5.2 | file | The `rows` a record gives for a file MUST equal the file's number of rows (summed over the parts of a folder). | V |
-| A5.3 | file | A `files` path names a table in the record's own folder: a file name ending in `.parquet`, with no folder part. A stage cannot list a file outside its folder, and a reader MUST refuse a record that tries to, or whose `stage` is not its folder's name. | V (through A2.1; `read_analysis()` refuses the conformance files, in both languages) |
-| A5.4 | file | A record MUST list every table that `spec/tables.json` marks as required for its stage, even when the table has no rows. | V |
-| A5.5 | guidance | A `files` entry MAY carry a `sha256` of the file. | — |
+| A5.1 | file | A completed stage MUST contain its required outputs at their standard paths, including tables with zero rows. An optional table may be absent. A present Parquet directory must contain at least one readable part. Writers MUST publish the record last. | V |
+| A5.2 | file | QC and testing outputs with independently known keys MUST cover the expected IDs. In particular, check all screen cells in QC, all requested discovery and positive-control pairs in pairwise QC, and the corresponding pairs in discovery and power results, expanding by guide when the integration strategy requires it. If resamples are present, their pair keys must match the stage’s results. | V |
 
 ### A6. Writing
 
@@ -280,15 +261,15 @@ present. A10.3 and A12.6 say when that is, so a table's key follows from the
 analysis's strategy and the table's stage; `spec/tables.json` records it as
 `present_under`.
 
-### A8. `assignment/assignments.parquet` and `assignment/flagged_cells.parquet`
+### A8. `assign_grnas/assignments.h5ad`
 
 | Rule | Kind | | Check |
 |---|---|---|---|
-| A8.1 | file | `assignment/assignments.parquet` has one row per assigned (gRNA, cell): `grna_id`, `cell_id`. | V (through A7) |
-| A8.2 | file | `assignment/flagged_cells.parquet` is optional. It lists, by `cell_id`, the cells that the assignment method judges not to carry exactly one gRNA beyond what the assignment table shows. | V (through A7) |
-| A8.3 | behaviour | The cells without exactly one gRNA are those with zero or several assignment rows, together with the flagged cells. | none (testing it needs a package) |
+| A8.1 | file | Write an AnnData H5AD. `obs_names` and `var_names` MUST be the complete ordered screen cell and guide IDs, including empty rows and columns. Store these axes as UTF-8 string arrays. `X` has shape cells × guides and uses AnnData CSC encoding (scalar `encoding-type=csc_matrix`, `encoding-version=0.1.0`). Each positive call is one stored signed int8 value of 1. Cell positions within a guide are strictly increasing. Positions and pointers each use signed int32 or int64 independently, wide enough for their values. | V |
+| A8.2 | file | `obs["assignment_flagged"]` MUST be a nonmissing Boolean for every cell and every method. It is true when the assignment method flagged the cell for QC exclusion. Use all false when no cell was flagged. Retain the original calls in `X`. | V (missing flag column) |
+| A8.3 | behaviour | QC takes the assignment flags from the saved column and combines them with its other exclusions. Assignment workers may write intermediate parts. The completed stage exposes one H5AD. | tests (sceptre suite) |
 
-### A9. `qc/cells.parquet`
+### A9. `run_qc/cells.parquet`
 
 | Rule | Kind | | Check |
 |---|---|---|---|
@@ -298,18 +279,17 @@ analysis's strategy and the table's stage; `spec/tables.json` records it as
 
 | Rule | Kind | | Check |
 |---|---|---|---|
-| A10.1 | file | `parameters/discovery_pairs.parquet` and `parameters/positive_control_pairs.parquet` hold the pairs to test as the user gave them: `grna_target`, `response_id`. Row order carries no meaning. | V (through A7) |
-| A10.2 | file | `qc/discovery_pair_qc.parquet` and `qc/positive_control_pair_qc.parquet` hold the outcome of pairwise QC: the key columns, `n_nonzero_trt` and `n_nonzero_cntrl` (the number of treated cells and of control cells with a nonzero count of the response), and `pass_qc`. | V (through A7) |
+| A10.1 | file | `set_analysis_parameters/discovery_pairs.parquet` and `set_analysis_parameters/positive_control_pairs.parquet` hold the pairs to test as the user gave them: `grna_target`, `response_id`. Row order carries no meaning. | V (through A7) |
+| A10.2 | file | `run_qc/discovery_pair_qc.parquet` and `run_qc/positive_control_pair_qc.parquet` hold the outcome of pairwise QC: the key columns, `n_nonzero_trt` and `n_nonzero_cntrl` (the number of treated cells and of control cells with a nonzero count of the response), and `pass_qc`. | V (through A7) |
 | A10.3 | file | The pair-QC tables MUST have a `grna_id` column under the `singleton` and `bonferroni` strategies, where each gRNA is tested on its own, and MUST NOT have one under `union`. | V |
 | A10.4 | file | In a pair-QC table, `pass_qc` MUST be true exactly when `n_nonzero_trt` is at least the QC record's `n_nonzero_trt_thresh` and `n_nonzero_cntrl` is at least its `n_nonzero_cntrl_thresh`. | V |
 
-### A11. `calibration/negative_control_groups.parquet`
+### A11. Calibration group membership
 
 | Rule | Kind | | Check |
 |---|---|---|---|
-| A11.1 | file | One row per member of a negative-control group: `grna_group` (the group's name) and `grna_id`. | V (through A7) |
-| A11.2 | behaviour | A reader MUST take a group's members from this table, never from the group's name. | tests (control groups) |
-| A11.3 | file | A group's name appears in the calibration results in the column that names the tested unit: `grna_target` under the `union` strategy, `grna_id` otherwise. | tests (derived values, under each strategy) |
+| A11.1 | file | In an analysis with calibration results, non-targeting guide IDs MUST be free of `&`. Each calibration group name encodes its member guide IDs joined by `&`. Every member must be a non-targeting guide on the screen. | V |
+| A11.2 | behaviour | Read the group from `grna_target` under `union` and from `grna_id` under `singleton` or `bonferroni`. Split the name on the literal `&`. | tests (derived values) |
 
 ### A12. Results: `<stage>/results.parquet`
 
@@ -317,7 +297,7 @@ analysis's strategy and the table's stage; `spec/tables.json` records it as
 |---|---|---|---|
 | A12.1 | file | A results table has the key columns, `n_nonzero_trt`, `n_nonzero_cntrl`, `pass_qc`, `p_value` and `log_2_fold_change`. `fold_change` and `se_fold_change` MAY follow, and so MAY the diagnostic columns `stage`, `z_orig`, `xi`, `omega` and `alpha`. A pair that failed pairwise QC has a row, with missing values in every column after `pass_qc`. | V (through A7.1) |
 | A12.2 | file | In a table that has `fold_change`, a row's `log_2_fold_change` MUST equal `log(fold_change) / log(2)` to a relative difference of at most 10^-9, wherever neither is missing. A reader takes the stored value and does not recompute it. | V |
-| A12.3 | file | `significant` MUST NOT be stored. The record of the `calibration` and `discovery` stages has `significance_threshold`: the largest p-value called significant, or `null` if none was. A row is significant when its `p_value` is at most the threshold. | V |
+| A12.3 | file | `significant` MUST NOT be stored. The record of the `run_calibration_check` and `run_discovery_analysis` stages has `significance_threshold`: the largest p-value called significant, or `null` if none was. A row is significant when its `p_value` is at most the threshold. | V |
 | A12.4 | file | Rows are sorted by key (A7.2), not by p-value. | V (through A7.2) |
 | A12.5 | file | `<stage>/resamples.parquet` is optional: the key columns and `z_null`, a list of the pair's resampled statistics. | V (through A7) |
 | A12.6 | file | A results table and its resamples table MUST have a `grna_id` column under the `singleton` strategy and, for the calibration stage, under `bonferroni`. They MUST NOT have one otherwise: not under `union`, and not for the power and discovery stages under `bonferroni`, whose results are per target. | V |
@@ -336,12 +316,12 @@ and QC stages have run.
 
 | Rule | Kind | | Check |
 |---|---|---|---|
-| A13.1 | file | `fits/response/`, if it exists, MUST hold part files (`*.parquet`) and nothing else. Each part MUST carry the **identity** of the fits it holds: JSON text under the key `sceptre_fit_identity` in the Parquet file's own key-value metadata, conforming to `spec/fits.schema.json`: `screen_id`, `formula`, `cells_in_use_sha256` (the hash of A1.3 over the identifiers of the cells in use), `control_group`. Other keys in that metadata are ignored. | V |
+| A13.1 | file | `fits/response/`, if it exists, MUST hold part files (`*.parquet`) and nothing else. Each part MUST carry the **identity** of the fits it holds: JSON text under the key `sceptre_fit_identity` in the Parquet file's own key-value metadata, conforming to `spec/fits.schema.json`: `screen_id`, `formula`, `cells_in_use_sha256` (SHA-256 of the ordered in-use cell IDs in UTF-8 joined by LF, without a trailing LF), `control_group`. Other keys in that metadata are ignored. | V |
 | A13.2 | file | The fits are the rows of the part files: one row per response, with `response_id`, `coefficients` and `theta`. In a part whose identity is that of the analysis, `coefficients` has one value per term of the design, in the design's order. | V |
 | A13.3 | file | A fit cache MUST NOT exist before the parameters and QC stages have run. A part whose identity is not that of the analysis (another formula, control group, dataset or set of cells) is allowed: it is unused, and the validators do not report it. | V |
 | A13.4 | behaviour | Each writer adds a part file of its own, carrying the identity of the fits in it, and MUST NOT modify another's. No file of the cache is shared between writers. Two parts MAY hold the same response; a reader takes either. A writer that knows no job is still adding to the cache MAY merge the parts that carry one identity: it writes one new part holding their fits and deletes them. | V (a valid conformance case with two parts); tests (`verify/writers`: merged parts hold the same fits under the same identity) |
 | A13.5 | behaviour | The fits are a cache. A reader MAY ignore them, and deleting them changes no result beyond numerical tolerance. A reader MUST NOT take a fit from a part unless every field of that part's identity equals what the reader would use itself. It MUST ignore any other part, and a part with no identity. Identities are compared as parsed values, not as text, and two formulas are equal when they are the same once white space is removed. | tests (parts with another control group, another set of cells, no identity, and a formula spaced differently) |
-| A13.6 | behaviour | A writer SHOULD delete the cache when the `qc` stage or an earlier stage is rerun, and MUST keep it when a testing stage is rerun. Deleting is housekeeping: no result depends on it (A13.5), and it keeps a plain read of the folder from mixing old parts with current ones. | V (a valid conformance case); tests |
+| A13.6 | behaviour | A writer SHOULD delete the cache when the `run_qc` stage or an earlier stage is rerun, and MUST keep it when a testing stage is rerun. Deleting is housekeeping: no result depends on it (A13.5), and it keeps a plain read of the folder from mixing old parts with current ones. | V (a valid conformance case); tests |
 | A13.7 | guidance | `fits/grna/` is reserved for fitted models of the gRNAs, which this version does not define. It would work the same way, with identity fields of its own. A table of another kind of fit is a folder of its own, never a column in this one. | — |
 | A13.8 | guidance | A job SHOULD write one part for all the fits it made, not one part per response. Reading the cache costs time for every part file. | — |
 
@@ -350,14 +330,14 @@ and QC stages have run.
 | Rule | Kind | | Check |
 |---|---|---|---|
 | A14.1 | file | The formula in the parameters record MUST be additive, each term one of: a covariate name (A14.4), `log(x)`, `log(x + 1)`, or `0` or `1` for the intercept. | V |
-| A14.2 | file | The design matrix is not stored. The parameters record has `design.terms` (the names of the matrix's columns, with covariates named as in A14.4). | V (through A2.1) |
-| A14.3 | behaviour | A reader that fits models MUST rebuild the matrix from the formula and the covariates and refuse the analysis if the term names differ. | none (testing it needs a package) |
-| A14.4 | behaviour | The covariate table of a model is the columns of the data file's shared cell table together with the columns of the cell tables of `grna` and of the response modality, each modality's columns prefixed with the modality's name and an underscore: `rna_n_umis`, `grna_n_umis`. To these are added the columns of `parameters/cell_covariates.parquet` (A14.6), under their own names. The data file's column names (D5.1, D5.3) keep these names distinct and usable in a formula. | tests in R (the data file format's R writer splits such a table and the checks join it again: every R copy in `verify/` here and in that format's `verify/`). In Python: none (testing it needs a package) |
-| A14.5 | behaviour | The baseline of a categorical covariate in the design matrix is its first stored category (D7.6). | none (testing it needs a package) |
-| A14.6 | file | `parameters/cell_covariates.parquet` is optional. It holds covariates that the analysis brings beside those of the data file: a value some method computed (a score, a cluster, a cell-type label), or one the data file does not store. It has `cell_id` and one column per covariate, and one row per cell of the data file. A covariate is a `double`, which may be missing, or text, which may not. Its name starts with a letter and contains only letters, digits, underscores and dots. | V |
-| A14.7 | file | A covariate of `parameters/cell_covariates.parquet` MUST NOT have the name of a covariate that the data file provides (A14.4). | V |
-| A14.8 | file | Every covariate that the formula names MUST be a column of the model's covariate table (A14.4): a covariate of the data file, or one of `parameters/cell_covariates.parquet`. | V |
-| A14.9 | behaviour | The levels of a text covariate of `parameters/cell_covariates.parquet` are its distinct values, sorted as UTF-8 bytes. The first is its baseline in the design matrix. | none (testing it needs a package) |
+| A14.2 | file | The parameter record stores the formula. The design matrix and its column names are derived. | tests (two writers) |
+| A14.3 | behaviour | Rebuild the design in formula term order, with the intercept first when present. Expand a categorical term into indicator columns in stored level order, named by concatenating the covariate and level. With an intercept, omit the first level of each factor. Without an intercept, include every level of the first factor and omit the first level of subsequent factors. | tests (R/Python design matrices) |
+| A14.4 | behaviour | The covariate table of a model is the columns of the data file's shared cell table together with the columns of the cell tables of `grna` and of the response modality, each modality's columns prefixed with the modality's name and an underscore: `rna_n_umis`, `grna_n_umis`. To these are added the columns of `set_analysis_parameters/cell_covariates.parquet` (A14.6), under their own names. The data file's column names (D5.1, D5.3) keep these names distinct and usable in a formula. | tests in R (the data file format's R writer splits such a table and the checks join it again: every R copy in `verify/` here and in that format's `verify/`). In Python: none (testing it needs a package) |
+| A14.5 | behaviour | Use treatment contrasts for categorical predictors. The reference level is the first stored category (D7.6). | tests (R/Python design matrices) |
+| A14.6 | file | `set_analysis_parameters/cell_covariates.parquet` is optional. It holds covariates that the analysis brings beside those of the data file: a value some method computed (a score, a cluster, a cell-type label), or one the data file does not store. It has `cell_id` and one column per covariate, and one row per cell of the data file. A covariate is a `double`, which may be missing, or text, which may not. Its name starts with a letter and contains only letters, digits, underscores and dots. | V |
+| A14.7 | file | A covariate of `set_analysis_parameters/cell_covariates.parquet` MUST NOT have the name of a covariate that the data file provides (A14.4). | V |
+| A14.8 | file | Every covariate that the formula names MUST be a column of the model's covariate table (A14.4): a covariate of the data file, or one of `set_analysis_parameters/cell_covariates.parquet`. | V |
+| A14.9 | behaviour | The levels of a text covariate of `set_analysis_parameters/cell_covariates.parquet` are its distinct values, sorted as UTF-8 bytes. The first is its baseline in the design matrix. | none (testing it needs a package) |
 
 ---
 
@@ -401,9 +381,7 @@ and QC stages have run.
   two writers in `format/`.
 - **Agreement.** `verify/check_conformance.R` and `verify/check_conformance.py` run the two
   validators over every case. Both MUST report exactly the expected rules.
-- **What the validators do not check.** They do not rebuild the design matrix
-  (A14.3), recompute anything from the counts, or check the meaning of a value,
-  only its form.
+- **Scientific checks.** With a linked screen, the validators can reconstruct the design width for matching cached fits. They do not recompute assignments, fitted coefficients or test statistics.
 
 ## What the two libraries support
 

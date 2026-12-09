@@ -1,12 +1,11 @@
 # The Perturb-seq data file format: specification
 
-**Version 0.1 (draft), November 2026.**
+**Version 0.1 (draft), December 2026.**
 
 **Status.** This is a first draft. It was written in about a week, by one
 author, and implemented twice by that same author, in R and in Python. It has
 been tested on datasets of 500 and 1,000 cells, on one real screen of
-207,324 cells and on one made-up file of 1,100,000 cells. Nobody else has
-reviewed it. It looks more finished than it is.
+207,324 cells and on one made-up file of 1,100,000 cells. The December revision permits shared feature IDs across modalities.
 
 **What it is.** One MuData `.h5mu` file per screen: counts, cells, features
 and gRNAs. The format is a set of names and restrictions on top of MuData and
@@ -180,6 +179,8 @@ are stored apart from it, and any number of them may refer to one file.
 | D2.5 | behaviour | A tool that reads a data file and writes it again MUST keep every modality. | tests (`verify/writers`: a conformance file with a third modality is copied by both libraries and keeps it) |
 | D2.6 | file | Every modality of a file follows the rules of D3 to D7, whichever of them a piece of software uses, so that a file is conforming or not on its own. | V (a valid conformance case) |
 
+Every modality in the screen must satisfy the count and storage rules, including those unused by a particular analysis. Use `rna` as the recommended importer default for RNA. Producers may choose any valid response modality name. For gene-level RNA, the feature index holds gene IDs and the optional `gene_name` column holds gene symbols.
+
 ### D3. Counts
 
 Rules D3 and D4 apply to the count matrix `X` of every modality.
@@ -228,8 +229,7 @@ from each other, does not conform; a reader still reads it (D4.4).
 
 ### D7. Column kinds
 
-"Cell tables" are the shared cell table and each modality's `obs`. "Feature
-tables" are each modality's `var`.
+These rules apply to the screen H5MU. Its cell tables are the shared `obs` and each modality’s `obs`. Its feature tables are each modality’s `var`.
 
 | Rule | Kind | | Check |
 |---|---|---|---|
@@ -271,7 +271,7 @@ The gRNA table is the feature table of `grna`: one row per gRNA.
 | Rule | Kind | | Check |
 |---|---|---|---|
 | D9.1 | file | Cell identifiers MUST be unique. | V |
-| D9.2 | file | Feature identifiers MUST be unique across all modalities of the file. | V |
+| D9.2 | file | Feature identifiers MUST be unique within each modality. Different modalities MAY use the same identifier. Resolve each feature on its modality’s own index. | V |
 | D9.3 | behaviour | Identifiers are UTF-8 text. For cells without barcodes, a writer assigns `"1"`, `"2"`, ... and stores them. | none |
 | D9.4 | file | An identifier MUST NOT contain a line feed. | V |
 

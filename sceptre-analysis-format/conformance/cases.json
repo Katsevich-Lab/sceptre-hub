@@ -90,6 +90,24 @@
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
   },
   {
+    "name": "valid/analyses/assignment_wide_indices",
+    "kind": "analysis",
+    "path": "conformance/valid/analyses/assignment_wide_indices",
+    "expect": [],
+    "conforms": true,
+    "what": "Independent signed 64-bit indices",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+  },
+  {
+    "name": "valid/analyses/assignment_wide_indptr",
+    "kind": "analysis",
+    "path": "conformance/valid/analyses/assignment_wide_indptr",
+    "expect": [],
+    "conforms": true,
+    "what": "Independent signed 64-bit indptr",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+  },
+  {
     "name": "valid/analyses/fits_from_two_jobs",
     "kind": "analysis",
     "path": "conformance/valid/analyses/fits_from_two_jobs",
@@ -134,7 +152,18 @@
         "screen_id": "b907fd1b151fd398b78ff993ae9e86d6"
       },
       "rows": 98
-    }
+    },
+    "linked_fit_hash": "d6040e7cdff5a1918e3869873f780155e192eab3e824d3e6662defe383852231"
+  },
+  {
+    "name": "valid/analyses/fits_made_for_other_qc_cells",
+    "kind": "analysis",
+    "path": "conformance/valid/analyses/fits_made_for_other_qc_cells",
+    "expect": [],
+    "conforms": true,
+    "what": "Only an earlier QC's fits remain. The reader supplied with the screen skips them.",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "linked_fit_hash": null
   },
   {
     "name": "valid/analyses/testing_stage_cleared_fits_kept",
@@ -301,7 +330,7 @@
       "A2.1"
     ],
     "conforms": false,
-    "what": "The record in `discovery/` says it is the record of the power stage",
+    "what": "The record in `run_discovery_analysis/` says it is the record of the power stage",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
     "reader_refuses": true
   },
@@ -432,35 +461,10 @@
     "kind": "analysis",
     "path": "conformance/invalid/analyses/table_truncated",
     "expect": [
-      "A5.2",
       "A9.1"
     ],
     "conforms": false,
     "what": "`cells.parquet` has fewer rows than its stage wrote",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
-  },
-  {
-    "name": "invalid/analyses/table_listed_outside_the_stage_folder",
-    "kind": "analysis",
-    "path": "conformance/invalid/analyses/table_listed_outside_the_stage_folder",
-    "expect": [
-      "A2.1"
-    ],
-    "conforms": false,
-    "what": "A record lists a table by a path that leaves the stage's folder",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
-    "reader_refuses": true
-  },
-  {
-    "name": "invalid/analyses/required_table_not_listed",
-    "kind": "analysis",
-    "path": "conformance/invalid/analyses/required_table_not_listed",
-    "expect": [
-      "A4.1",
-      "A5.4"
-    ],
-    "conforms": false,
-    "what": "The QC record does not list `cells.parquet`, which is still in the folder",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
   },
   {
@@ -504,7 +508,7 @@
       "A7.2"
     ],
     "conforms": false,
-    "what": "The assignment table is in reverse order",
+    "what": "The discovery pairs are in reverse order",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
   },
   {
@@ -512,21 +516,103 @@
     "kind": "analysis",
     "path": "conformance/invalid/analyses/duplicate_row",
     "expect": [
+      "A5.2",
       "A7.4"
     ],
     "conforms": false,
-    "what": "The assignment table has the same (gRNA, cell) twice",
+    "what": "Two discovery pairs share a key",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
   },
   {
-    "name": "invalid/analyses/cell_not_in_the_data_file",
+    "name": "invalid/analyses/missing_pair_part",
     "kind": "analysis",
-    "path": "conformance/invalid/analyses/cell_not_in_the_data_file",
+    "path": "conformance/invalid/analyses/missing_pair_part",
     "expect": [
-      "A7.5"
+      "A5.2"
     ],
     "conforms": false,
-    "what": "The assignment table names a cell the data file does not have",
+    "what": "One discovery result is missing",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
+  },
+  {
+    "name": "invalid/analyses/incomplete_resamples",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/incomplete_resamples",
+    "expect": [
+      "A5.2"
+    ],
+    "conforms": false,
+    "what": "A present optional resamples table lost a pair",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
+  },
+  {
+    "name": "invalid/analyses/unknown_control_group",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/unknown_control_group",
+    "expect": [
+      "A11.1"
+    ],
+    "conforms": false,
+    "what": "An unknown guide is used as a negative control",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+  },
+  {
+    "name": "invalid/analyses/assignment_axis",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/assignment_axis",
+    "expect": [
+      "A8.1"
+    ],
+    "conforms": false,
+    "what": "Invalid assignment axis",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
+  },
+  {
+    "name": "invalid/analyses/assignment_flag",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/assignment_flag",
+    "expect": [
+      "A8.2"
+    ],
+    "conforms": false,
+    "what": "Invalid assignment flag",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
+  },
+  {
+    "name": "invalid/analyses/assignment_unit",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/assignment_unit",
+    "expect": [
+      "A8.1"
+    ],
+    "conforms": false,
+    "what": "Invalid assignment unit",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+  },
+  {
+    "name": "invalid/analyses/assignment_scalar",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/assignment_scalar",
+    "expect": [
+      "A8.1"
+    ],
+    "conforms": false,
+    "what": "Invalid assignment scalar",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+  },
+  {
+    "name": "invalid/analyses/different_ordered_ids",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/different_ordered_ids",
+    "expect": [
+      "A1.2"
+    ],
+    "conforms": false,
+    "what": "The ordered-axis fingerprint differs",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
   },
   {

@@ -80,3 +80,19 @@ or not the files were read just before.
 A real analysis at this size, written by a package; real resampled statistics,
 which may compress differently from random values; a second run of any
 measurement; a local disk.
+
+
+## Guide assignments
+
+The adopted format stores a labelled cells-by-guides CSC matrix in
+`assign_grnas/assignments.h5ad`. Betty trials compared this layout with
+named Parquet pairs and with a compact CSC file that used the screen for
+its labels. In the 10-million-cell, 300-million-call trial, the named H5AD
+used 970 MB, the compact CSC file 549 MB, and the Parquet parts 2,018 MB.
+Storing the axes allows a reader to identify cells and guides from the H5AD alone.
+
+In a separate assembly measurement, gathering numeric cell positions from
+600 worker files into the compact CSC file took 18 seconds with 169 MiB
+peak memory. This timing covers the compact gather. The named H5AD size
+comparison includes the cell and guide labels. Measurements were made on
+one cluster node with synthetic calls.

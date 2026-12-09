@@ -5,6 +5,7 @@ ANALYSIS and table_spec before calling analysis_tree()."""
 import json
 import sys
 
+import anndata as ad
 import pyarrow.parquet as pq
 
 sys.path.insert(0, "../perturb-seq-data-format")
@@ -35,6 +36,18 @@ def analysis_tree() -> str:
             continue
         inside = [table_leaf(folder / f"{name.split('/')[1]}.parquet", what, 2)
                   for name, what in of_table.items() if name.startswith(f"{stage}/") and (folder / f"{name.split('/')[1]}.parquet").exists()]
+        calls = folder / "assignments.h5ad"
+        if calls.is_file():
+            data = ad.read_h5ad(calls)
+            inside.append(nt.branch(calls.name, "binary guide assignments",
+                                    f"{nt.n(data.n_obs, 'cell')} × {nt.n(data.n_vars, 'guide')}", [
+                nt.leaf("X", "1 if the guide was assigned to the cell, 0 otherwise",
+                        nt.n(data.X.nnz, "positive assignment"), nt.matrix_preview(data.X, data.obs, data.var), 3),
+                nt.leaf("obs", "cell table", nt.n(data.n_obs, "row"),
+                        nt.columns({"assignment_flagged": "True when assignment flagged this cell for QC exclusion."},
+                                   data.obs.columns) + nt.rows(data.obs), 3),
+                nt.leaf("var", "guide table", nt.n(data.n_vars, "row"), nt.rows(data.var), 3),
+            ], 2))
         inside.append(nt.leaf("record.json", says["record.json"], "", nt.as_json(json.loads((folder / "record.json").read_text())), 2))
         children.append(nt.branch(f"{stage}/", says["stages"][stage], nt.n(len(inside), "file"), inside, 1))
     fits = ANALYSIS / table_spec["fits"]["folder"]

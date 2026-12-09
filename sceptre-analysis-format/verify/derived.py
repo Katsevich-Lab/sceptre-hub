@@ -37,11 +37,12 @@ for expected_file in sorted(Path("example").glob("*/expected/*/expected.json")):
     saved = sf.read_analysis(f"example/{dataset}/analyses/{name}")
     tables, records = saved["tables"], saved["stages"]
     cells = np.asarray(screen["grna"].obs_names, dtype=object)
-    strategy = records["parameters"]["settings"]["grna_integration_strategy"]
+    strategy = records["set_analysis_parameters"]["settings"]["grna_integration_strategy"]
     grna_table = screen["grna"].var.reset_index(names="grna_id")
     grna_table["grna_group"] = sf.grna_groups(grna_table, strategy)
     if "cells_by_grna_sha256" in expected:
-        by_grna = sf.cells_by_grna(tables["assignment/assignments"], list(screen["grna"].var_names), pd.Index(cells))
+        calls = tables["assign_grnas/assignments"]
+        by_grna = {g: calls.X.indices[calls.X.indptr[j]:calls.X.indptr[j + 1]] for j, g in enumerate(calls.var_names)}
         by_group, by_control = sf.group_cells(by_grna, grna_table)
         results.add(f"{label}: cells of each gRNA", ids_sha(by_grna, cells) == expected["cells_by_grna_sha256"])
         results.add(f"{label}: cells of each target (pooled over its gRNAs)", ids_sha(by_group, cells) == expected["cells_by_group_sha256"])
@@ -50,25 +51,26 @@ for expected_file in sorted(Path("example").glob("*/expected/*/expected.json")):
             per_cell = ",".join(map(str, sf.grnas_per_cell(by_grna, len(cells))))
             results.add(f"{label}: gRNAs per cell", hashlib.sha256(per_cell.encode()).hexdigest() == expected["grnas_per_cell_sha256"])
     if "cells_in_use_sha256" in expected:
-        kept = tables["qc/cells"].set_index("cell_id").loc[cells, "in_use"].to_numpy(dtype=bool)
+        kept = tables["run_qc/cells"].set_index("cell_id").loc[cells, "in_use"].to_numpy(dtype=bool)
         results.add(f"{label}: cells in use", sf.sha256_ids(cells[kept]) == expected["cells_in_use_sha256"])
         for pair_type in ("discovery", "positive_control"):
             want = expected.get(f"n_ok_{pair_type}_pairs")
             if isinstance(want, (int, float)):
-                results.add(f"{label}: {pair_type} pairs passing QC", sf.n_pairs_passing(tables[f"qc/{pair_type}_pair_qc"], strategy) == want)
+                results.add(f"{label}: {pair_type} pairs passing QC", sf.n_pairs_passing(tables[f"run_qc/{pair_type}_pair_qc"], strategy) == want)
     if "control_groups" in expected:
-        groups = tables["calibration/negative_control_groups"].groupby("grna_group")["grna_id"].apply(set)
-        results.add(f"{label}: the control groups sceptre formed", sorted(groups.index, key=str.encode) == expected["control_groups"])
+        units = tables["run_calibration_check/results"]["grna_target" if strategy == "union" else "grna_id"]
+        groups = {g: set(g.split("&")) for g in units.unique()}
+        results.add(f"{label}: the control groups sceptre formed", sorted(groups, key=str.encode) == expected["control_groups"])
         non_targeting = set(grna_table.loc[grna_table["grna_target"] == "non-targeting", "grna_id"])
         results.add(f"{label}: every control group's members are non-targeting gRNAs, and are the ones its name lists",
                     all(members <= non_targeting and members == set(group.split("&")) for group, members in groups.items()))
-    for stage in ("calibration", "power", "discovery"):
+    for stage in ("run_calibration_check", "run_power_check", "run_discovery_analysis"):
         path = expected_file.parent / f"{stage}.parquet"
         if not path.exists():
             continue
         want = sf.read_table(path)
         got = tables[f"{stage}/results"]
-        if stage != "power":
+        if stage != "run_power_check":
             got = sf.add_significant(got, records[stage].get("significance_threshold"))
         key = sf.unit_key(want)
         both = want.merge(got, on=key, suffixes=("_expected", ""))

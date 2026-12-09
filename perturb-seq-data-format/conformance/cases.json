@@ -61,7 +61,7 @@
     "path": "conformance/valid/types_extra_modality_and_columns.h5mu",
     "expect": [],
     "conforms": true,
-    "what": "A third modality, and a gRNA column the format does not define",
+    "what": "A third modality sharing RNA feature identifiers in reverse order, and a gRNA column the format does not define",
     "copy_keeps_modalities": "rna"
   },
   {
@@ -311,7 +311,7 @@
       "D7.2"
     ],
     "conforms": false,
-    "what": "A gRNA column in anndata's nullable string encoding, which R cannot open"
+    "what": "A gRNA feature-table column uses nullable-string-array, which D7.2 excludes"
   },
   {
     "name": "invalid/screens/categorical_code_out_of_range.h5mu",
@@ -476,14 +476,14 @@
     "what": "Two cells have the same identifier"
   },
   {
-    "name": "invalid/screens/gene_named_like_a_grna.h5mu",
+    "name": "invalid/screens/duplicate_rna_feature.h5mu",
     "kind": "screen",
-    "path": "conformance/invalid/screens/gene_named_like_a_grna.h5mu",
+    "path": "conformance/invalid/screens/duplicate_rna_feature.h5mu",
     "expect": [
       "D9.2"
     ],
     "conforms": false,
-    "what": "A gene and a gRNA have the same identifier"
+    "what": "Two RNA features have the same identifier"
   },
   {
     "name": "invalid/screens/identifier_with_a_line_feed.h5mu",

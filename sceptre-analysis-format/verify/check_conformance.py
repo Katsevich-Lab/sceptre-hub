@@ -24,9 +24,16 @@ for case in cases:
     if "fits_for" in case:
         fits = sf.read_fits(case["path"], case["fits_for"]["identity"])
         result["fits_as_expected"] = fits is not None and len(fits["table"]) == case["fits_for"]["rows"]
+    if "linked_fit_hash" in case:
+        linked = sf.read_analysis(case["path"], case["screen"])
+        identity = linked["fits_identity"]
+        expected = case["linked_fit_hash"]
+        result["fits_as_expected"] = result.get("fits_as_expected", True) and (
+            (sf.FITS in linked["tables"]) == (expected is not None)
+            and (identity["cells_in_use_sha256"] if identity is not None else None) == expected)
     if case.get("reader_refuses"):
         try:
-            sf.read_analysis(case["path"])
+            sf.read_analysis(case["path"], case.get("screen"))
             result["reader_refused"] = False
         except ValueError:
             result["reader_refused"] = True

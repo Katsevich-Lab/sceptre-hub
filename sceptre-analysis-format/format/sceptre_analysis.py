@@ -62,8 +62,91 @@ DEFAULT_RESPONSE_MODALITY = "rna"
 
 
 def sha256_ids(ids) -> str:
-    """The hash of a list of identifiers (A1.3)."""
+    """The fit-cache hash of an ordered list of in-use cell IDs (A13.1)."""
     return hashlib.sha256("\n".join(map(str, ids)).encode()).hexdigest()
+
+
+def calls_from_pairs(cells, guides, pairs, flagged=()):
+    """Build a labelled CSC from named positives without dropping empty axes."""
+    import anndata as ad
+    from scipy import sparse
+
+    cells, guides = pd.Index(cells), pd.Index(guides)
+    rows = cells.get_indexer(pairs["cell_id"])
+    cols = guides.get_indexer(pairs["grna_id"])
+    if (rows < 0).any() or (cols < 0).any() or not pd.Index(flagged).isin(cells).all():
+        raise ValueError("Unknown assignment identifier.")
+    matrix = sparse.csc_matrix((np.ones(len(rows), dtype=np.int8), (rows, cols)), shape=(len(cells), len(guides)))
+    if matrix.nnz != len(rows):
+        raise ValueError("Duplicate guide-cell pair.")
+    return ad.AnnData(X=matrix, obs=pd.DataFrame({"assignment_flagged": cells.isin(flagged)}, index=cells),
+                      var=pd.DataFrame(index=guides))
+
+
+class AssignmentFlagError(ValueError):
+    """The per-cell QC flag violates A8.2."""
+
+
+def check_calls(calls):
+    matrix = calls.X
+    if getattr(matrix, "format", None) != "csc" or matrix.dtype != np.int8:
+        raise ValueError("Assignments require a CSC matrix with signed one-byte values.")
+    matrix.check_format(full_check=True)
+    if not matrix.has_canonical_format or not np.all(matrix.data == 1):
+        raise ValueError("Assignments require sorted unique cell positions and unit values.")
+    if not calls.obs_names.is_unique or not calls.var_names.is_unique:
+        raise ValueError("Assignment axes must have unique labels.")
+    if "assignment_flagged" not in calls.obs:
+        raise AssignmentFlagError("Missing obs/assignment_flagged.")
+    flags = calls.obs["assignment_flagged"]
+    if flags.dtype != np.bool_ or flags.isna().any():
+        raise AssignmentFlagError("assignment_flagged must contain one Boolean per cell.")
+
+
+def write_calls(path, calls):
+    check_calls(calls)
+    import anndata as ad
+
+    with ad.settings.override(allow_write_nullable_strings=False):
+        calls.write_h5ad(path, compression="gzip", compression_opts=1)
+
+
+def read_calls(path):
+    import anndata as ad
+    import h5py
+
+    # Check the stored integer widths before scipy chooses its in-memory widths.
+    with h5py.File(path) as f:
+        x = f["X"]
+        if (f.attrs.get("encoding-type") != "anndata" or
+                any(not isinstance(x.attrs.get(k), str) for k in ("encoding-type", "encoding-version")) or
+                x.attrs["encoding-type"] != "csc_matrix" or x.attrs["encoding-version"] != "0.1.0"):
+            raise ValueError("Invalid assignment matrix encoding.")
+        for group in ("obs", "var"):
+            axis = f[group][f[group].attrs["_index"]]
+            if not isinstance(axis, h5py.Dataset) or axis.ndim != 1 or h5py.check_string_dtype(axis.dtype) is None:
+                raise ValueError(f"Invalid assignment {group} axis.")
+        if "obs/assignment_flagged" not in f:
+            raise AssignmentFlagError("Missing obs/assignment_flagged.")
+        for name in ("indices", "indptr"):
+            if x[name].dtype.kind != "i" or x[name].dtype.itemsize not in (4, 8):
+                raise ValueError(f"Invalid signed integer storage for {name}.")
+        if x["indptr"][-1] != x["data"].size or x["indices"].size != x["data"].size:
+            raise ValueError("Assignment pointer and array lengths disagree.")
+    calls = ad.read_h5ad(path)
+    check_calls(calls)
+    return calls
+
+
+def screen_fingerprint(cells, responses, guides):
+    """Hash three ordered axes. Prefix each axis with its decimal length and LF."""
+    digest = hashlib.sha256()
+    for axis in (cells, responses, guides):
+        digest.update(f"{len(axis)}\n".encode("ascii"))
+        for identifier in axis:
+            digest.update(str(identifier).encode("utf-8"))
+            digest.update(b"\n")
+    return digest.hexdigest()
 
 
 def response_modality_of(modalities, requested=None, what="The data file") -> str:
@@ -95,14 +178,6 @@ STAGES = tuple(TABLE_SPEC["stages"])
 STAGE_RANK = dict(TABLE_SPEC["stage_rank"])
 
 
-STAGE_FUNCTIONS = {
-    "parameters": "set_analysis_parameters",
-    "assignment": "assign_grnas",
-    "qc": "run_qc",
-    "calibration": "run_calibration_check",
-    "power": "run_power_check",
-    "discovery": "run_discovery_analysis",
-}
 
 
 ROW_GROUP_ROWS = int(TABLE_SPEC["max_rows_per_row_group"])
@@ -232,7 +307,7 @@ def unit_key(table) -> list[str]:
 TABLE_DEFINITIONS = {t["name"]: t for t in TABLE_SPEC["tables"]}
 
 
-COVARIATES = "parameters/cell_covariates"
+COVARIATES = "set_analysis_parameters/cell_covariates"
 TABLES = {
     name: (t["stage"], list(t["key"]), [c["name"] for c in t["columns"]] if t["extra_columns"] == "ignored" else None)
     for name, t in TABLE_DEFINITIONS.items()
@@ -249,14 +324,7 @@ def screen_link(mdata, file=None, directory=None) -> dict:
     response = mdata[response_of(mdata)]
     link = {
         "id": str(mdata.uns[ID_ENTRY]),
-        # the data file format the analysis was written against; recorded, not checked
-        "format": str(mdata.uns[VERSION_ENTRY]),
-        "n_cells": int(response.n_obs),
-        "n_responses": int(response.n_vars),
-        "n_grnas": int(mdata[GRNA].n_vars),
-        "cell_ids_sha256": sha256_ids(response.obs_names),
-        "response_ids_sha256": sha256_ids(response.var_names),
-        "grna_ids_sha256": sha256_ids(mdata[GRNA].var_names),
+        "ids_sha256": screen_fingerprint(response.obs_names, response.var_names, mdata[GRNA].var_names),
     }
     # for people: which dataset this is; not part of the identity a reader checks
     if mdata.uns.get("title"):
@@ -302,7 +370,7 @@ def analysis_response_modality(directory) -> str:
 
 def _stage_file(directory, stage) -> Path:
     """An analysis folder has one folder per stage: the stage's record and its
-    tables (A2). A table's name is its path without `.parquet`: "qc/cells"."""
+    tables (A2). A table's name is its path without `.parquet`: "run_qc/cells"."""
     return Path(directory) / stage / "record.json"
 
 
@@ -315,8 +383,7 @@ def stages_run(directory) -> list[str]:
 
 
 def write_stage(directory, stage, record: dict, tables=None, provenance=None) -> None:
-    """Write one stage into its folder: its tables first, then its record, which
-    lists them (A2, A5)."""
+    """Write one stage into its folder: its outputs first, then its completion record (A2, A5)."""
     directory = Path(directory)
     if not (directory / "analysis.json").exists():
         raise ValueError(f"{directory} is not an analysis folder.")
@@ -327,15 +394,20 @@ def write_stage(directory, stage, record: dict, tables=None, provenance=None) ->
         raise ValueError(f"Stage '{stage}' is already written; clear it first.")
     # a folder without a record is a stage that did not finish: nothing of it is kept (A4.1)
     shutil.rmtree(directory / stage, ignore_errors=True)
-    files = []
-    for name, table in (tables or {}).items():
+    tables = dict(tables or {})
+    if stage == "assign_grnas":
+        calls = tables.pop("assign_grnas/assignments")
+        _atomically(directory / stage / "assignments.h5ad", lambda tmp: write_calls(tmp, calls))
+    for name, definition in TABLE_DEFINITIONS.items():
+        if definition["stage"] == stage and definition["required"] and name not in tables:
+            raise ValueError(f"Missing required stage output {name}.")
+    for name, table in tables.items():
         if name not in TABLES or TABLES[name][0] != stage:
             raise ValueError(f"Stage '{stage}' does not write the table {name}.")
-        # listed by its name within the stage's folder
-        files.append({"path": f"{name.split('/')[-1]}.parquet", "rows": write_table(table, table_path(directory, name), _table_key(name, table), table_name=name)})
+        write_table(table, table_path(directory, name), _table_key(name, table), table_name=name)
     provenance = dict(provenance or {"package": "sceptre_analysis.py", "version": "prototype", "language": "Python"})
     provenance.setdefault("written_at", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
-    _write_json({"stage": stage, **record, "provenance": provenance, "files": files}, _stage_file(directory, stage))
+    _write_json({"stage": stage, **record, "provenance": provenance}, _stage_file(directory, stage))
 
 
 def clear_stage(directory, stage) -> None:
@@ -403,13 +475,18 @@ def fit_parts(directory) -> list:
     return out
 
 
+def _qc_cell_hash(screen_cells, qc):
+    in_use = set(qc.loc[qc["in_use"], "cell_id"])
+    return sha256_ids(cell for cell in screen_cells if cell in in_use)
+
+
 def _analysis_fit_fields(directory):
     """What the folder alone says of the identity its fits must have: everything
     but the cells in use, whose hash needs the data file's order of cells."""
     directory = Path(directory)
-    if not {"parameters", "qc"} <= set(stages_run(directory)):
+    if not {"set_analysis_parameters", "run_qc"} <= set(stages_run(directory)):
         return None
-    settings = _read_json(_stage_file(directory, "parameters"))["settings"]
+    settings = _read_json(_stage_file(directory, "set_analysis_parameters"))["settings"]
     return {
         "screen_id": _read_json(directory / "analysis.json")["screen"]["id"],
         "formula": settings["formula"],
@@ -424,7 +501,7 @@ def _matches(identity, fields) -> bool:
 def write_fits(directory, table: pd.DataFrame, identity: dict) -> Path:
     """Add a part holding `table`, with the identity of its fits inside it."""
     directory = Path(directory)
-    if not {"parameters", "qc"} <= set(stages_run(directory)):
+    if not {"set_analysis_parameters", "run_qc"} <= set(stages_run(directory)):
         raise ValueError("Fits can be saved once the parameters and qc stages are written.")
     part = directory / FITS / f"part-{uuid.uuid4().hex[:12]}.parquet"
     write_table(table, part, _table_key(FITS, table), {FIT_KEY: json.dumps(identity, sort_keys=True)})
@@ -474,29 +551,79 @@ def read_fits(directory, identity=None):
     return {"identity": identity, "table": table}
 
 
-def read_analysis(directory) -> dict:
+def incomplete_pair_tables(contents, screen, strategy):
+    """Check known pair keys across all Parquet parts."""
+    def same_keys(expected, actual, columns):
+        return set(expected[columns].itertuples(index=False, name=None)) == set(actual[columns].itertuples(index=False, name=None))
+
+    for kind, stage in (("discovery", "run_discovery_analysis"), ("positive_control", "run_power_check")):
+        pairs = contents.get(f"set_analysis_parameters/{kind}_pairs")
+        if pairs is None or strategy is None:
+            continue
+        targets = ["grna_target", "response_id"]
+        guide_map = pd.DataFrame({"grna_target": screen["targets"], "grna_id": screen["grnas"]})
+        for name, by_guide in [(f"run_qc/{kind}_pair_qc", strategy != "union"),
+                               (f"{stage}/results", strategy == "singleton")]:
+            table = contents.get(name)
+            columns = targets + (["grna_id"] if by_guide else [])
+            if table is None or not set(columns) <= set(table):
+                continue
+            expected = pairs.merge(guide_map, on="grna_target") if by_guide else pairs
+            if not same_keys(expected, table, columns):
+                yield name
+    for stage in ("run_calibration_check", "run_power_check", "run_discovery_analysis"):
+        samples = contents.get(f"{stage}/resamples")
+        results = contents.get(f"{stage}/results")
+        if samples is not None and results is not None:
+            key = unit_key(results)
+            if set(key) <= set(samples) and not same_keys(results, samples, key):
+                yield f"{stage}/resamples"
+
+
+def read_analysis(directory, screen_file=None) -> dict:
     """An analysis folder: its link, the record of each stage that ran, their
     tables (named as in TABLES), and the fit cache if there is one."""
     directory = Path(directory)
     analysis = _read_json(directory / "analysis.json")
     check_format(analysis.get("format"), directory)
+    if "ids_sha256" not in analysis.get("screen", {}):
+        raise ValueError("The analysis is missing the required screen.ids_sha256 fingerprint.")
     stages = {s: _read_json(_stage_file(directory, s)) for s in stages_run(directory)}
     tables = {}
     for stage, record in stages.items():
-        # a record is the record of its folder's stage, and lists files of that folder only (A2.1, A5.3)
+        # The record must belong to this stage (A2.1).
         if record.get("stage") != stage:
             raise ValueError(f"{stage}/record.json says it is the record of the stage '{record.get('stage')}'.")
-        for file in record["files"]:
-            if not re.fullmatch(r"[A-Za-z0-9_]+\.parquet", file["path"]):
-                raise ValueError(f"{stage}/record.json lists '{file['path']}', which is not a table of its own folder.")
-            name = f"{stage}/{file['path'].removesuffix('.parquet')}"
+        if stage == "assign_grnas":
+            tables["assign_grnas/assignments"] = read_calls(directory / stage / "assignments.h5ad")
+        for name, definition in TABLE_DEFINITIONS.items():
+            if definition["stage"] != stage:
+                continue
             path = table_path(directory, name)
-            if not path.exists():
-                raise ValueError(f"The stage '{record['stage']}' lists {file['path']}, which is missing.")
-            if table_rows(path) != file["rows"]:
-                raise ValueError(f"{name}.parquet has {table_rows(path)} rows; the stage '{record['stage']}' wrote {file['rows']}.")
-            tables[name] = read_table(path, TABLES[name][2] if name in TABLES else None)
-    fits = read_fits(directory)
+            if path.exists() and _table_files(path):
+                tables[name] = read_table(path, TABLES[name][2])
+            elif definition["required"] or path.exists():
+                raise ValueError(f"Missing required table {name}.parquet.")
+    fit_identity = None
+    if screen_file is not None:
+        screen = _screen_identity(screen_file, analysis["response_modality"])
+        if "responses" not in screen or screen["id"] != analysis["screen"]["id"] or screen_fingerprint(
+                screen["cells"], screen["responses"], screen["grnas"]) != analysis["screen"]["ids_sha256"]:
+            raise ValueError("The selected screen does not match the analysis.")
+        strategy = stages.get("set_analysis_parameters", {}).get("settings", {}).get("grna_integration_strategy")
+        for name in incomplete_pair_tables(tables, screen, strategy):
+            raise ValueError(f"Incomplete pair table {name}.")
+        for name in ("run_qc/cells", COVARIATES):
+            if name in tables and set(tables[name]["cell_id"]) != set(screen["cells"]):
+                raise ValueError(f"Incomplete cell table {name}.")
+        calls = tables.get("assign_grnas/assignments")
+        if calls is not None and (list(calls.obs_names) != screen["cells"] or list(calls.var_names) != screen["grnas"]):
+            raise ValueError("Assignment axes differ from the selected screen.")
+        if "run_qc/cells" in tables and (directory / FITS).is_dir():
+            fit_identity = _analysis_fit_fields(directory)
+            if fit_identity is not None:
+                fit_identity["cells_in_use_sha256"] = _qc_cell_hash(screen["cells"], tables["run_qc/cells"])
+    fits = read_fits(directory, fit_identity)
     if fits is not None:
         tables[FITS] = fits["table"]
     return {
@@ -512,7 +639,7 @@ def read_analysis(directory) -> dict:
 def check_link(recorded: dict, mdata, what) -> None:
     """Refuse a data file other than the one the analysis was run on (A1)."""
     current = screen_link(mdata)
-    for field in ("id", "cell_ids_sha256", "response_ids_sha256", "grna_ids_sha256"):
+    for field in ("id", "ids_sha256"):
         if recorded.get(field) != current[field]:
             named = f", the dataset '{recorded['title']}'" if recorded.get("title") else ""
             raise ValueError(f"The analysis {what} was run on another data file{named} (its `{field}` differs).")
@@ -673,6 +800,58 @@ def add_resamples(result: pd.DataFrame, resamples) -> pd.DataFrame:
     return pd.concat([result, wide], axis=1)
 
 
+def design_matrix(formula, covariates):
+    """Expand the additive A14 subset in formula order with R treatment coding."""
+    if not formula_in_subset(formula):
+        raise ValueError("Unsupported analysis formula.")
+    terms = re.findall(r"log\([^()]+\)|[\w.]+", re.sub(r"\s+", "", formula.split("~", 1)[1]))
+    intercept = True
+    for term in terms:
+        if term in ("0", "1"):
+            intercept = term == "1"
+    columns = {"(Intercept)": np.ones(len(covariates))} if intercept else {}
+    full_factor = not intercept
+    for term in dict.fromkeys(terms):
+        if term in ("0", "1"):
+            continue
+        if term.startswith("log("):
+            name = term[4:-1].split("+")[0]
+            offset = int("+" in term)
+            columns[f"log({name} + 1)" if offset else term] = np.log(covariates[name] + offset)
+        elif isinstance(covariates[term].dtype, pd.CategoricalDtype):
+            values = covariates[term]
+            levels = values.cat.categories[0 if full_factor else 1:]
+            for level in levels:
+                columns[term + str(level)] = (values == level).astype(float).where(values.notna())
+            full_factor = False
+        else:
+            columns[term] = covariates[term]
+    return pd.DataFrame(columns, index=covariates.index)
+
+
+def model_columns(screen_file, modality, formula, brought):
+    """Read only the formula's columns and align analysis-local rows by cell ID."""
+    import h5py
+    from anndata.io import read_elem
+
+    with h5py.File(screen_file) as f:
+        cells = _index_of(f["mod/grna/obs"])
+        frame = pd.DataFrame(index=cells)
+        wanted = set(formula_covariates(formula))
+        for prefix, table in [("", f["obs"])] + [(m + "_", f[f"mod/{m}/obs"]) for m in (GRNA, modality) if m in f["mod"]]:
+            for key in table:
+                name = prefix + key
+                if name in wanted and key != table.attrs["_index"]:
+                    frame[name] = read_elem(table[key])
+        if brought is not None and "cell_id" in brought and not brought["cell_id"].duplicated().any():
+            for name in wanted.intersection(brought).difference(frame.columns):
+                values = brought.set_index("cell_id")[name].reindex(cells)
+                if pd.api.types.is_string_dtype(values.dtype) and all(isinstance(v, str) for v in values.dropna()):
+                    values = pd.Categorical(values, categories=sorted(set(values.dropna()), key=str.encode))
+                frame[name] = values
+        return frame
+
+
 def formula_in_subset(text: str) -> bool:
     """Additive formulas only: each term a covariate name, log(x) or log(x + 1),
     with 0 or 1 for the intercept (A14)."""
@@ -828,36 +1007,34 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
         if missing:
             log.add("A2.2", f"{stage}/record.json", f"The stage needs the stage(s) {', '.join(missing)} first.")
 
-    # the files each record lists, all in the stage's own folder
-    listed, tables = [], {}
-    for stage, record in records.items():
-        where = f"{stage}/record.json"
-        names_listed = [f"{stage}/{f['path'].removesuffix('.parquet')}" for f in record["files"]]
-        listed += names_listed
-        for file, name in zip(record["files"], names_listed, strict=True):
-            shown, full = f"{name}.parquet", table_path(directory, name)
-            if not full.exists():
-                log.add("A5.1", shown, "is listed by its stage's record and is missing.")
-                continue
-            try:
-                rows = table_rows(full)
-            except Exception:
-                log.add("A5.1", shown, "cannot be read as Parquet.")
-                continue
-            if rows != file["rows"]:
-                log.add("A5.2", shown, f"has {rows} rows; the stage '{stage}' wrote {file['rows']}.")
-            if name in TABLE_DEFINITIONS:
-                tables[name] = full
-        for name, definition in TABLE_DEFINITIONS.items():
-            if definition["stage"] == stage and definition["required"] and name not in names_listed:
-                log.add("A5.4", where, f"does not list the table {name}.")
-    # a stage's table that is in its folder and that no record lists (A4.1)
+    tables = {}
+    calls = None
+    call_path = directory / "assign_grnas/assignments.h5ad"
+    if "assign_grnas" in records:
+        try:
+            calls = read_calls(call_path)
+        except AssignmentFlagError as error:
+            log.add("A8.2", str(call_path.name), str(error))
+        except Exception as error:
+            log.add("A8.1", str(call_path.name), str(error))
+    elif call_path.exists() and "assign_grnas" not in unchecked:
+        log.add("A4.1", str(call_path.name), "has no stage record.")
     for name, definition in TABLE_DEFINITIONS.items():
         stage = definition["stage"]
-        if stage is None or stage in unchecked or name in listed:
+        if stage is None or stage in unchecked:
             continue
-        if table_path(directory, name).exists():
-            log.add("A4.1", f"{name}.parquet", "is in the folder and its stage's record does not list it.")
+        path = table_path(directory, name)
+        if stage not in records:
+            if path.exists():
+                log.add("A4.1", name, "has no stage record.")
+        elif path.exists() and _table_files(path):
+            try:
+                table_rows(path)
+                tables[name] = path
+            except Exception:
+                log.add("A5.1", name, "cannot be read as Parquet.")
+        elif definition["required"] or path.exists():
+            log.add("A5.1", name, "required table is missing or has no parts.")
 
     # the fit cache: part files only, each saying how its fits were made (A13)
     fit_identities = {}
@@ -880,11 +1057,11 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
                 fit_identities[file] = json.loads(text)
         if _table_files(directory / FITS):
             tables[FITS] = directory / FITS
-        if not {"parameters", "qc"} <= set(present):
+        if not {"set_analysis_parameters", "run_qc"} <= set(present):
             log.add("A13.3", FITS, "The fit cache needs the parameters and qc stages.")
 
     # each table against its definition
-    strategy = records.get("parameters", {}).get("settings", {}).get("grna_integration_strategy")
+    strategy = records.get("set_analysis_parameters", {}).get("settings", {}).get("grna_integration_strategy")
     contents = {}
     for name, full in tables.items():
         definition, where = TABLE_DEFINITIONS[name], (name if name == FITS else f"{name}.parquet")
@@ -909,8 +1086,8 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
                     log.add("A7.1", where, f"The column `{column['name']}` has missing values.")
                     ok = False
         # the verdict of pairwise QC follows from the two counts and the thresholds (A10.4)
-        if definition.get("pass_qc_from_counts") and ok and "qc" in records:
-            limits = records["qc"]["settings"]
+        if definition.get("pass_qc_from_counts") and ok and "run_qc" in records:
+            limits = records["run_qc"]["settings"]
             for part in parts:
                 enough = (part["n_nonzero_trt"].to_numpy() >= limits["n_nonzero_trt_thresh"]) & (part["n_nonzero_cntrl"].to_numpy() >= limits["n_nonzero_cntrl_thresh"])
                 if not np.array_equal(enough, part["pass_qc"].to_numpy(zero_copy_only=False)):
@@ -966,10 +1143,10 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
                 log.add("A14.6", f"{COVARIATES}.parquet", f"`{name}` is not a valid covariate name.")
             elif not (pd.api.types.is_float_dtype(column.dtype) or is_text):
                 log.add("A14.6", f"{COVARIATES}.parquet", f"The covariate `{name}` must be a double, or text with no missing values.")
-    parameters = records.get("parameters")
+    parameters = records.get("set_analysis_parameters")
     if parameters is not None:
         if not formula_in_subset(parameters["settings"]["formula"]):
-            log.add("A14.1", "parameters/record.json", "The formula is outside the additive subset.")
+            log.add("A14.1", "set_analysis_parameters/record.json", "The formula is outside the additive subset.")
         # A part made for this analysis's parameters has one coefficient per term of its
         # design (A13.2). A part made otherwise is allowed and unused, and is not
         # reported: nothing depends on it, and clearing it is housekeeping (A13.3, A13.6).
@@ -979,9 +1156,17 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
         }
         if analysis is not None:
             expected["screen_id"] = analysis["screen"]["id"]
+        width = None
+        if screen_file and analysis and fit_identities and formula_in_subset(expected["formula"]):
+            frame = model_columns(screen_file, analysis["response_modality"], expected["formula"], brought)
+            qc = contents.get("run_qc/cells")
+            if qc is not None and {"cell_id", "in_use"} <= set(qc) and pd.api.types.is_bool_dtype(qc["in_use"]):
+                expected["cells_in_use_sha256"] = _qc_cell_hash(frame.index, qc)
+            if set(formula_covariates(expected["formula"])) <= set(frame):
+                width = design_matrix(expected["formula"], frame).shape[1]
         for file, identity in fit_identities.items():
-            if _matches(identity, expected) and "coefficients" in pq.ParquetFile(file).schema_arrow.names:
-                if any(len(c) != len(parameters["design"]["terms"]) for c in pq.read_table(file, columns=["coefficients"])["coefficients"].to_pylist() if c is not None):
+            if width is not None and _matches(identity, expected) and "coefficients" in pq.ParquetFile(file).schema_arrow.names:
+                if any(len(c) != width for c in pq.read_table(file, columns=["coefficients"])["coefficients"].to_pylist() if c is not None):
                     log.add("A13.2", FITS, "A fit does not have one coefficient per term of the design.")
                     break
 
@@ -992,9 +1177,8 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
             log.add("A1.2", "analysis.json", f"The data file has no modality named '{analysis['response_modality']}'.")
         else:
             current = {
-                "id": screen["id"], "n_cells": len(screen["cells"]), "n_responses": len(screen["responses"]), "n_grnas": len(screen["grnas"]),
-                "cell_ids_sha256": sha256_ids(screen["cells"]), "response_ids_sha256": sha256_ids(screen["responses"]),
-                "grna_ids_sha256": sha256_ids(screen["grnas"]),
+                "id": screen["id"],
+                "ids_sha256": screen_fingerprint(screen["cells"], screen["responses"], screen["grnas"]),
             }
             for field, value in current.items():
                 if analysis["screen"].get(field) != value:
@@ -1004,12 +1188,20 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
                 for column, values in known.items():
                     if column in table and not set(table[column]) <= values:
                         log.add("A7.5", f"{name}.parquet", f"`{column}` names something the data file does not have.")
-            for name in ("assignment/assignments", "calibration/negative_control_groups"):
-                if name in contents and not set(contents[name]["grna_id"]) <= set(screen["grnas"]):
-                    log.add("A7.5", f"{name}.parquet", "`grna_id` names something the data file does not have.")
-            for name in ("parameters/discovery_pairs", "parameters/positive_control_pairs"):
+            if calls is not None and (list(calls.obs_names) != screen["cells"] or list(calls.var_names) != screen["grnas"]):
+                log.add("A8.1", "assign_grnas/assignments.h5ad", "Cell or guide IDs differ from the ordered screen axes.")
+            for name in ("set_analysis_parameters/discovery_pairs", "set_analysis_parameters/positive_control_pairs"):
                 if name in contents and not set(contents[name]["grna_target"]) <= set(screen["targets"]):
                     log.add("A7.5", f"{name}.parquet", "`grna_target` names something the data file does not have.")
+            for name in incomplete_pair_tables(contents, screen, strategy):
+                log.add("A5.2", name, "The table does not cover the expected pair IDs.")
+            calibration = contents.get("run_calibration_check/results")
+            if calibration is not None and strategy:
+                units = calibration.get("grna_target" if strategy == "union" else "grna_id")
+                controls = {g for g, t in zip(screen["grnas"], screen["targets"]) if t == "non-targeting"}
+                if units is not None and (any("&" in g for g in controls) or
+                                          any(not set(group.split("&")) <= controls for group in units.unique())):
+                    log.add("A11.1", "run_calibration_check/results", "Ambiguous or unknown calibration guide.")
             # covariates: one row per cell, no name the data file already provides, and
             # every covariate of the formula found in one of the two places (A14.6 to A14.8)
             own = [] if brought is None else [c for c in brought.columns if c != "cell_id"]
@@ -1020,8 +1212,8 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
             if parameters is not None and formula_in_subset(parameters["settings"]["formula"]):
                 for name in formula_covariates(parameters["settings"]["formula"]):
                     if name not in set(own) | set(screen["covariates"]):
-                        log.add("A14.8", "parameters/record.json", f"The formula names `{name}`, which is neither a covariate of the data file nor one the analysis brings.")
-            kept = contents.get("qc/cells")
+                        log.add("A14.8", "set_analysis_parameters/record.json", f"The formula names `{name}`, which is neither a covariate of the data file nor one the analysis brings.")
+            kept = contents.get("run_qc/cells")
             if kept is not None and set(kept["cell_id"]) != set(screen["cells"]):
-                log.add("A9.1", "qc/cells.parquet", "does not have one row per cell of the data file.")
+                log.add("A9.1", "run_qc/cells.parquet", "does not have one row per cell of the data file.")
     return log.all()

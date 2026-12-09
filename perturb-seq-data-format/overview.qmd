@@ -170,9 +170,9 @@ The modality names `rna` and `grna`, and the columns `grna_target`, `target_chr`
 <summary><strong>What the format does not hold yet.</strong></summary>
 
 - **gRNAs.** A target, its position, an optional vector and an optional kind. No spacer sequence, and no position of the gRNA itself.
-- **Genes.** No annotation, not even gene symbols.
+- **Genes.** The optional `gene_name` column holds gene symbols. Gene coordinates and mitochondrial flags are proposed additions.
 - **gRNA calls.** The file holds gRNA counts, so a screen delivered only as calls has no place in it.
-- **Later.** The first two are optional columns that can be added without changing anything else. They are listed under [planned additions](RATIONALE.md#planned-additions-to-the-format).
+- **Later.** Proposed guide and gene annotations are listed under [planned additions](RATIONALE.md#planned-additions-to-the-format).
 
 </details>
 
@@ -189,9 +189,7 @@ left identify the rows. The descriptions come from the specification.
 print(nt.screen_tree())
 ```
 
-A file may have columns the format does not define, such as `response_name` in
-the gene table here, which holds gene symbols. Software ignores columns it
-does not know.
+The RNA feature index holds the gene IDs. The optional `gene_name` column holds gene symbols, following GENCODE annotation. Another assay can reuse the same IDs on its own index. Only the guide modality name, `grna`, is fixed. We recommend `rna` for RNA, but a producer may choose another valid name such as `gene`. The analysis records its choice in `response_modality`.
 
 Two more example files are in `example/`: sceptre's low-MOI example data, and
 a small made-up file that has every kind of column the format allows.
@@ -311,7 +309,7 @@ counts below are from the run this page was rendered after.
 #| output: asis
 print(nt.status({
     "conformance": "Both validators report exactly the expected rules on every conformance file. A few broken files, such as one with counts stored as decimal numbers, do not conform but must still be read correctly by the standard libraries, and are",
-    "encodings": "Every kind of column, written by each language's standard library and read by the other's. The kinds the format allows come back correct. The kinds it forbids, such as true/false columns, do not, which is why they are forbidden",
+    "encodings": "Supported column encodings retain their values and types when written in one language and read in the other",
     "independent-readers": "Tools that know nothing of this format read the example files: anndata and scanpy in Python, HDF5Array in R",
     "wide-index": "Files whose count matrices need 64-bit positions, which very large screens do. No test file is that large, so the limit is lowered for the test",
     "writers": "What a writer must do beyond producing a conforming file: a copy of a data file keeps the dataset's identifier and every modality",

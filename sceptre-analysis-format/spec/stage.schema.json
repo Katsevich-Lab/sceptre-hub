@@ -5,18 +5,17 @@
   "required": [
     "stage",
     "settings",
-    "provenance",
-    "files"
+    "provenance"
   ],
   "properties": {
     "stage": {
       "enum": [
-        "parameters",
-        "assignment",
-        "qc",
-        "calibration",
-        "power",
-        "discovery"
+        "set_analysis_parameters",
+        "assign_grnas",
+        "run_qc",
+        "run_calibration_check",
+        "run_power_check",
+        "run_discovery_analysis"
       ]
     },
     "settings": {
@@ -46,31 +45,6 @@
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
         }
       }
-    },
-    "files": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": [
-          "path",
-          "rows"
-        ],
-        "properties": {
-          "path": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9_]+\\.parquet$",
-            "$comment": "A table in the stage's own folder."
-          },
-          "rows": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "sha256": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          }
-        }
-      }
     }
   },
   "allOf": [
@@ -78,7 +52,7 @@
       "if": {
         "properties": {
           "stage": {
-            "const": "parameters"
+            "const": "set_analysis_parameters"
           }
         },
         "required": [
@@ -86,14 +60,14 @@
         ]
       },
       "then": {
-        "$ref": "#/definitions/parameters"
+        "$ref": "#/definitions/set_analysis_parameters"
       }
     },
     {
       "if": {
         "properties": {
           "stage": {
-            "const": "assignment"
+            "const": "assign_grnas"
           }
         },
         "required": [
@@ -101,14 +75,14 @@
         ]
       },
       "then": {
-        "$ref": "#/definitions/assignment"
+        "$ref": "#/definitions/assign_grnas"
       }
     },
     {
       "if": {
         "properties": {
           "stage": {
-            "const": "qc"
+            "const": "run_qc"
           }
         },
         "required": [
@@ -116,14 +90,14 @@
         ]
       },
       "then": {
-        "$ref": "#/definitions/qc"
+        "$ref": "#/definitions/run_qc"
       }
     },
     {
       "if": {
         "properties": {
           "stage": {
-            "const": "calibration"
+            "const": "run_calibration_check"
           }
         },
         "required": [
@@ -131,14 +105,14 @@
         ]
       },
       "then": {
-        "$ref": "#/definitions/calibration"
+        "$ref": "#/definitions/run_calibration_check"
       }
     },
     {
       "if": {
         "properties": {
           "stage": {
-            "const": "power"
+            "const": "run_power_check"
           }
         },
         "required": [
@@ -146,14 +120,14 @@
         ]
       },
       "then": {
-        "$ref": "#/definitions/power"
+        "$ref": "#/definitions/run_power_check"
       }
     },
     {
       "if": {
         "properties": {
           "stage": {
-            "const": "discovery"
+            "const": "run_discovery_analysis"
           }
         },
         "required": [
@@ -161,15 +135,14 @@
         ]
       },
       "then": {
-        "$ref": "#/definitions/discovery"
+        "$ref": "#/definitions/run_discovery_analysis"
       }
     }
   ],
   "definitions": {
-    "parameters": {
+    "set_analysis_parameters": {
       "required": [
-        "settings",
-        "design"
+        "settings"
       ],
       "properties": {
         "settings": {
@@ -252,25 +225,10 @@
               "minimum": 0
             }
           }
-        },
-        "design": {
-          "type": "object",
-          "required": [
-            "terms"
-          ],
-          "properties": {
-            "terms": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "minItems": 1
-            }
-          }
         }
       }
     },
-    "assignment": {
+    "assign_grnas": {
       "required": [
         "settings"
       ],
@@ -296,7 +254,7 @@
         }
       }
     },
-    "qc": {
+    "run_qc": {
       "required": [
         "settings"
       ],
@@ -350,7 +308,7 @@
         }
       }
     },
-    "calibration": {
+    "run_calibration_check": {
       "required": [
         "settings",
         "significance_threshold"
@@ -388,7 +346,7 @@
         }
       }
     },
-    "power": {
+    "run_power_check": {
       "required": [
         "settings"
       ],
@@ -398,7 +356,7 @@
         }
       }
     },
-    "discovery": {
+    "run_discovery_analysis": {
       "required": [
         "settings",
         "significance_threshold"
