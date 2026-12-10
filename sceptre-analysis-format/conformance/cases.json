@@ -320,7 +320,8 @@
     ],
     "conforms": false,
     "what": "The dataset identifier is that of another data file; the parts of the fit cache are then another dataset's, which is allowed and unused",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
   },
   {
     "name": "invalid/analyses/record_of_another_stage",
@@ -602,17 +603,6 @@
     ],
     "conforms": false,
     "what": "Invalid assignment scalar",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
-  },
-  {
-    "name": "invalid/analyses/different_ordered_ids",
-    "kind": "analysis",
-    "path": "conformance/invalid/analyses/different_ordered_ids",
-    "expect": [
-      "A1.2"
-    ],
-    "conforms": false,
-    "what": "The ordered-axis fingerprint differs",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
   },
   {

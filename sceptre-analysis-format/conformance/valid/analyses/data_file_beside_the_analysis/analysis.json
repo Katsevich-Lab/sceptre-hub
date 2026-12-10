@@ -3,7 +3,6 @@
   "response_modality": "rna",
   "screen": {
     "id": "b907fd1b151fd398b78ff993ae9e86d6",
-    "ids_sha256": "7d28b8b402c0e1eb3d5b6efacedada9d55751db58f97656ea90bb1e0a79f1b42",
     "title": "sceptre high-MOI example data",
     "path": "../screen.h5mu"
   }

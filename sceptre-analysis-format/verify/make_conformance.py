@@ -256,7 +256,7 @@ broken_analysis("analysis_format_from_the_future", ["A1.1"], "The analysis's for
 broken_analysis("absolute_path_to_the_data", ["A1.4"], "The hint to the data file is an absolute local path",
                 lambda p: edit_json(p / "analysis.json", lambda v: v["screen"].__setitem__("path", "/home/someone/data/screen.h5mu")))
 broken_analysis("another_dataset", ["A1.2"], "The dataset identifier is that of another data file; the parts of the fit cache are then another dataset's, which is allowed and unused",
-                lambda p: edit_json(p / "analysis.json", lambda v: v["screen"].__setitem__("id", "0" * 32)))
+                lambda p: edit_json(p / "analysis.json", lambda v: v["screen"].__setitem__("id", "0" * 32)), reader_refuses=True)
 broken_analysis("record_of_another_stage", ["A2.1"], "The record in `run_discovery_analysis/` says it is the record of the power stage",
                 lambda p: edit_json(p / "run_discovery_analysis/record.json", lambda v: v.__setitem__("stage", "run_power_check")), reader_refuses=True)
 broken_analysis("side_up", ["A2.1"], "The parameters record has `side` set to `up`",
@@ -326,8 +326,6 @@ for kind in ("axis", "flag", "unit", "scalar"):
     rule = "A8.2" if kind == "flag" else "A8.1"
     broken_analysis("assignment_" + kind, [rule], "Invalid assignment " + kind,
                     lambda p: corrupt_calls(p, kind), reader_refuses=(kind in ("axis", "flag")))
-broken_analysis("different_ordered_ids", ["A1.2"], "The ordered-axis fingerprint differs",
-                lambda p: edit_json(p / "analysis.json", lambda v: v["screen"].update(ids_sha256="0" * 64)))
 
 
 def with_grna_id(t):

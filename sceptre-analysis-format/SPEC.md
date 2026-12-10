@@ -179,8 +179,7 @@ and an analysis may be stored anywhere.
 | Rule | Kind | | Check |
 |---|---|---|---|
 | A1.1 | file | `analysis.json` MUST exist and conform to `spec/analysis.schema.json`. It has `format` (the analysis's own format version, `0.1` for this document; a reader MUST refuse a major version other than the one it knows), `response_modality` (the name of the modality the analysis tests; never `grna`), and `screen`. | V |
-| A1.2 | file | A reader MUST verify that the screen has the named response modality, that its dataset ID equals `screen.id`, and that its ordered identifiers match `screen.ids_sha256`. | V |
-| A1.3 | file | Hash the cell, selected response feature, and guide axes in that order. For each axis, write its length as unsigned decimal ASCII without leading zeros (zero is `0`), then LF. Append each ID in file order as UTF-8 followed by LF, including the last. Hash the concatenation with SHA-256 and store the lowercase hexadecimal digest. D9.4 excludes LF in IDs. | V |
+| A1.2 | file | A reader MUST verify that the screen has the named response modality and that its dataset ID equals `screen.id`. | V |
 | A1.4 | file | `screen.path` is optional. If present it MUST be a relative POSIX path or an `http` or `https` URL. It MUST NOT be an absolute local path. | V |
 | A1.5 | behaviour | `screen.path` is a hint. A reader takes the data file's location from its caller and MUST NOT depend on the hint. A writer records a relative path only when the data file is in the analysis folder's parent or grandparent folder or below one of them, and otherwise records nothing. | none (testing it needs a package) |
 | A1.6 | file | `screen.title` is optional: the data file's `title` (D10.5), copied so that a person can tell which dataset an analysis belongs to. It is not part of the identity a reader checks. | V (through A1.1) |

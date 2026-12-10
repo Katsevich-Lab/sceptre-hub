@@ -3,7 +3,6 @@
   "response_modality": "rna",
   "screen": {
     "id": "8befbffe888ed70b8c0e6a561f338c90",
-    "ids_sha256": "9332c58850b4fe835af52de40b9c94f27be601fed5558de27c56e72e90b2ca25",
     "title": "sceptre low-MOI example data"
   }
 }

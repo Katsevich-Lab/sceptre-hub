@@ -100,10 +100,9 @@ was one, the alternative it was chosen over.
 <details class="fold">
 <summary><strong>An analysis names its data file by identifier.</strong> <span class="where">A1</span></summary>
 
-- **The choice.** `analysis.json` names the response modality and records the dataset ID and one fingerprint of the ordered cell, response and guide IDs. Readers verify both against the supplied screen.
+- **The choice.** `analysis.json` records the dataset ID and names the response modality. Readers verify that the supplied screen has that ID and contains the named modality.
 - **Why.** The data file can then be moved, copied or kept on a server, and an analysis still knows whether it is being given the right one.
-- **A consequence.** A subset of a data file is a different data file, and an analysis of the whole is refused on it.
-- **Not caught.** A value edited in place in a data file whose identifiers are unchanged.
+- **Scope.** Re-importing a screen gives it a new ID. Editing a file in place can preserve its ID, so the ID alone cannot detect such edits.
 
 </details>
 

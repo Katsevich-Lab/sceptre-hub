@@ -22,17 +22,12 @@
     "screen": {
       "type": "object",
       "required": [
-        "id",
-        "ids_sha256"
+        "id"
       ],
       "properties": {
         "id": {
           "type": "string",
           "minLength": 1
-        },
-        "ids_sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
         },
         "path": {
           "type": "string",

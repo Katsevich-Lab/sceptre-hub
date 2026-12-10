@@ -143,13 +143,6 @@ read_calls <- function(path) {
     calls
 }
 
-screen_fingerprint <- function(cells, responses, guides) {
-    axes <- lapply(list(cells, responses, guides), function(ids) {
-        paste0(c(format(length(ids), scientific = FALSE, trim = TRUE), enc2utf8(ids)), "\n", collapse = "")
-    })
-    unname(tools::sha256sum(bytes = charToRaw(paste0(axes, collapse = ""))))
-}
-
 byte_order <- function(table, key) do.call(order, c(unname(as.list(table[key])), list(method = "radix")))
 
 # Each file is written under a temporary name and renamed into place (A6).
@@ -241,11 +234,7 @@ table_key <- function(name, table) intersect(TABLES[[name]]$key, names(table))
 
 # What an analysis records about its data file (A1).
 screen_link <- function(sce, file = NULL, directory = NULL) {
-    grna <- SingleCellExperiment::altExp(sce, "gRNA")
-    link <- list(
-        id = S4Vectors::metadata(sce)$dataset_id,
-        ids_sha256 = screen_fingerprint(colnames(sce), rownames(sce), rownames(grna))
-    )
+    link <- list(id = S4Vectors::metadata(sce)$dataset_id)
     # for people: which dataset this is; not part of the identity a reader checks
     link$title <- S4Vectors::metadata(sce)$title
     # a hint only, and only when the data file is near the analysis (A1.4)
@@ -482,7 +471,7 @@ incomplete_pair_tables <- function(contents, screen, strategy) {
 fmt_read_analysis <- function(directory, screen_file = NULL) {
     analysis <- read_json(file.path(directory, "analysis.json"))
     check_format(analysis$format, directory, ANALYSIS_FORMAT_VERSION)
-    if (is.null(analysis$screen$ids_sha256)) fmt_stop("The analysis is missing the required screen.ids_sha256 fingerprint.")
+    if (!is.character(analysis$screen$id) || length(analysis$screen$id) != 1L || !nzchar(analysis$screen$id)) fmt_stop("The analysis requires a nonempty screen.id.")
     stages <- lapply(stats::setNames(nm = fmt_stages_run(directory)), function(stage) read_json(stage_file(directory, stage)))
     tables <- list()
     for (stage in names(stages)) {
@@ -502,8 +491,7 @@ fmt_read_analysis <- function(directory, screen_file = NULL) {
     fit_id <- NULL
     if (!is.null(screen_file)) {
         screen <- screen_identity(screen_file, analysis$response_modality)
-        if (is.null(screen$responses) || !identical(screen$id, analysis$screen$id) ||
-            screen_fingerprint(screen$cells, screen$responses, screen$grnas) != analysis$screen$ids_sha256) fmt_stop("The selected screen does not match the analysis.")
+        if (is.null(screen$responses) || !identical(screen$id, analysis$screen$id)) fmt_stop("The selected screen does not match the analysis.")
         missing <- incomplete_pair_tables(tables, screen, stages$set_analysis_parameters$settings$grna_integration_strategy)
         if (length(missing)) fmt_stop("Incomplete pair table ", missing[1])
         for (name in intersect(c("run_qc/cells", COVARIATES), names(tables))) {
@@ -527,12 +515,9 @@ fmt_read_analysis <- function(directory, screen_file = NULL) {
 
 # Refuse a data file other than the one the analysis was run on (A1).
 check_link <- function(recorded, sce, what) {
-    current <- screen_link(sce)
-    for (field in c("id", "ids_sha256")) {
-        if (!identical(recorded[[field]], current[[field]])) {
-            named <- if (is.null(recorded$title)) "" else paste0(", the dataset '", recorded$title, "'")
-            fmt_stop("The analysis ", what, " was run on another data file", named, " (its `", field, "` differs).")
-        }
+    if (!identical(recorded$id, S4Vectors::metadata(sce)$dataset_id)) {
+        named <- if (is.null(recorded$title)) "" else paste0(", the dataset '", recorded$title, "'")
+        fmt_stop("The analysis ", what, " was run on another data file", named, " (its dataset ID differs).")
     }
 }
 
@@ -1017,12 +1002,7 @@ validate_analysis <- function(directory, screen_file = NULL) {
         if (is.null(screen$responses)) {
             log$add("A1.2", "analysis.json", "The data file has no modality named '", analysis$response_modality, "'.")
         } else {
-            current <- list(
-                id = screen$id, ids_sha256 = screen_fingerprint(screen$cells, screen$responses, screen$grnas)
-            )
-            for (field in names(current)) {
-                if (!isTRUE(all.equal(analysis$screen[[field]], current[[field]]))) log$add("A1.2", "analysis.json", "`screen.", field, "` is not that of the data file.")
-            }
+            if (!identical(analysis$screen$id, screen$id)) log$add("A1.2", "analysis.json", "`screen.id` is not that of the data file.")
             known <- list(cell_id = screen$cells, response_id = screen$responses)
             for (name in names(contents)) {
                 for (column in intersect(names(known), names(contents[[name]]))) {

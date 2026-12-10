@@ -1,9 +1,0 @@
-{
-  "format": "0.1",
-  "response_modality": "rna",
-  "screen": {
-    "id": "b907fd1b151fd398b78ff993ae9e86d6",
-    "ids_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-    "title": "sceptre high-MOI example data"
-  }
-}

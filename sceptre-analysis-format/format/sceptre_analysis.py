@@ -138,17 +138,6 @@ def read_calls(path):
     return calls
 
 
-def screen_fingerprint(cells, responses, guides):
-    """Hash three ordered axes. Prefix each axis with its decimal length and LF."""
-    digest = hashlib.sha256()
-    for axis in (cells, responses, guides):
-        digest.update(f"{len(axis)}\n".encode("ascii"))
-        for identifier in axis:
-            digest.update(str(identifier).encode("utf-8"))
-            digest.update(b"\n")
-    return digest.hexdigest()
-
-
 def response_modality_of(modalities, requested=None, what="The data file") -> str:
     """The modality an analysis tests, among those of a data file: the one asked
     for, or the only one besides ``grna`` (A1.8)."""
@@ -321,11 +310,7 @@ def _table_key(name, table):
 
 def screen_link(mdata, file=None, directory=None) -> dict:
     """What an analysis records about its data file (A1)."""
-    response = mdata[response_of(mdata)]
-    link = {
-        "id": str(mdata.uns[ID_ENTRY]),
-        "ids_sha256": screen_fingerprint(response.obs_names, response.var_names, mdata[GRNA].var_names),
-    }
+    link = {"id": str(mdata.uns[ID_ENTRY])}
     # for people: which dataset this is; not part of the identity a reader checks
     if mdata.uns.get("title"):
         link["title"] = str(mdata.uns["title"])
@@ -586,8 +571,8 @@ def read_analysis(directory, screen_file=None) -> dict:
     directory = Path(directory)
     analysis = _read_json(directory / "analysis.json")
     check_format(analysis.get("format"), directory)
-    if "ids_sha256" not in analysis.get("screen", {}):
-        raise ValueError("The analysis is missing the required screen.ids_sha256 fingerprint.")
+    if not isinstance(analysis.get("screen"), dict) or not isinstance(analysis["screen"].get("id"), str) or not analysis["screen"]["id"]:
+        raise ValueError("The analysis requires a nonempty screen.id.")
     stages = {s: _read_json(_stage_file(directory, s)) for s in stages_run(directory)}
     tables = {}
     for stage, record in stages.items():
@@ -607,8 +592,7 @@ def read_analysis(directory, screen_file=None) -> dict:
     fit_identity = None
     if screen_file is not None:
         screen = _screen_identity(screen_file, analysis["response_modality"])
-        if "responses" not in screen or screen["id"] != analysis["screen"]["id"] or screen_fingerprint(
-                screen["cells"], screen["responses"], screen["grnas"]) != analysis["screen"]["ids_sha256"]:
+        if "responses" not in screen or screen["id"] != analysis["screen"]["id"]:
             raise ValueError("The selected screen does not match the analysis.")
         strategy = stages.get("set_analysis_parameters", {}).get("settings", {}).get("grna_integration_strategy")
         for name in incomplete_pair_tables(tables, screen, strategy):
@@ -638,11 +622,9 @@ def read_analysis(directory, screen_file=None) -> dict:
 
 def check_link(recorded: dict, mdata, what) -> None:
     """Refuse a data file other than the one the analysis was run on (A1)."""
-    current = screen_link(mdata)
-    for field in ("id", "ids_sha256"):
-        if recorded.get(field) != current[field]:
-            named = f", the dataset '{recorded['title']}'" if recorded.get("title") else ""
-            raise ValueError(f"The analysis {what} was run on another data file{named} (its `{field}` differs).")
+    if recorded.get("id") != str(mdata.uns[ID_ENTRY]):
+        named = f", the dataset '{recorded['title']}'" if recorded.get("title") else ""
+        raise ValueError(f"The analysis {what} was run on another data file{named} (its dataset ID differs).")
 
 
 # ---------------------------------------------------------------- derivations
@@ -1176,13 +1158,8 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
         if "responses" not in screen:
             log.add("A1.2", "analysis.json", f"The data file has no modality named '{analysis['response_modality']}'.")
         else:
-            current = {
-                "id": screen["id"],
-                "ids_sha256": screen_fingerprint(screen["cells"], screen["responses"], screen["grnas"]),
-            }
-            for field, value in current.items():
-                if analysis["screen"].get(field) != value:
-                    log.add("A1.2", "analysis.json", f"`screen.{field}` is not that of the data file.")
+            if analysis["screen"].get("id") != screen["id"]:
+                log.add("A1.2", "analysis.json", "`screen.id` is not that of the data file.")
             known = {"cell_id": set(screen["cells"]), "response_id": set(screen["responses"])}
             for name, table in contents.items():
                 for column, values in known.items():
