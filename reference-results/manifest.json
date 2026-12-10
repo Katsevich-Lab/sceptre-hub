@@ -265,6 +265,22 @@
       }
     },
     {
+      "case": "workflow_low_nt_crt",
+      "group": "workflow",
+      "description": "Synthetic 160-cell data, import to discovery: low MOI, nt_cells controls, crt, union, side both, skew_normal, output_amount 2",
+      "file": "workflow/workflow_low_nt_crt.json",
+      "functions_called": ["import_data", "set_analysis_parameters", "assign_grnas", "run_qc", "run_calibration_check", "run_power_check", "run_discovery_analysis"],
+      "getters_called": ["get_cell_covariates", "get_grna_assignments", "get_response_matrix", "get_result"],
+      "error": null,
+      "rng": {
+        "uses_random_draws": true,
+        "uses_cpp_mt19937": true,
+        "uses_r_with_seed_4": false,
+        "r_state_changed": false,
+        "sources": ["crt_index_sampler_fast", "sample_undercover_pairs_v2"]
+      }
+    },
+    {
       "case": "workflow_low_complement_perm",
       "group": "workflow",
       "description": "Synthetic 160-cell data, import to discovery: low MOI, complement controls, permutations, union, side left, no_approximation, output_amount 2",
@@ -518,6 +534,38 @@
         "uses_r_with_seed_4": false,
         "r_state_changed": false,
         "sources": []
+      }
+    },
+    {
+      "case": "edge_calibration_group_after_qc",
+      "group": "edge",
+      "description": "Calibration group size 3 is rejected after QC leaves only 2 NT guides",
+      "file": "edge/edge_calibration_group_after_qc.json",
+      "functions_called": ["import_data", "set_analysis_parameters", "assign_grnas", "run_qc", "run_calibration_check"],
+      "getters_called": [],
+      "error": "`calibration_group_size` (3) exceeds the number of non-targeting gRNAs with cells remaining after QC (2). Set `calibration_group_size` to a smaller value.",
+      "rng": {
+        "uses_random_draws": false,
+        "uses_cpp_mt19937": false,
+        "uses_r_with_seed_4": false,
+        "r_state_changed": false,
+        "sources": []
+      }
+    },
+    {
+      "case": "edge_two_sided_empirical_ties",
+      "group": "edge",
+      "description": "All-tied two-sided empirical discovery p-value caps at 1",
+      "file": "edge/edge_two_sided_empirical_ties.json",
+      "functions_called": ["import_data", "set_analysis_parameters", "assign_grnas", "run_qc", "run_discovery_analysis"],
+      "getters_called": ["get_cell_covariates", "get_grna_assignments", "get_result"],
+      "error": null,
+      "rng": {
+        "uses_random_draws": true,
+        "uses_cpp_mt19937": true,
+        "uses_r_with_seed_4": false,
+        "r_state_changed": false,
+        "sources": ["fisher_yates_sampler"]
       }
     },
     {

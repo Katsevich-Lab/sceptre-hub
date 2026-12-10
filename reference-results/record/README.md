@@ -34,7 +34,8 @@ and its observation records the R random number generator state at the end.
 | `import_parse` | `import_data_from_parse()` on the packaged Parse example |
 | `assign_low_maximum`, `assign_low_thresholding`, `assign_low_mixture` | `assign_grnas()` with each method on the low-MOI example data |
 | `assign_high_mixture`, `assign_high_thresholding` | `assign_grnas()` on the high-MOI example data |
-| `workflow_*` (7 cases) | The full workflow on synthetic data: import, parameters, assignment, QC, calibration, power and discovery. Low and high MOI; NT and complement controls; permutations and CRT; union, Bonferroni and singleton integration; each side; skew-normal or no approximation; output amounts 1 to 3 |
+| `workflow_*` (8 cases) | The full workflow on synthetic data: import, parameters, assignment, QC, calibration, power and discovery. Low and high MOI; NT and complement controls; permutations and CRT; union, Bonferroni and singleton integration; each side; skew-normal or no approximation; output amounts 1 to 3 |
+| `workflow_low_nt_crt` | Full low-MOI workflow using the CRT with non-targeting cells as controls |
 | `example_low_defaults` | Low-MOI example data with package defaults (maximum assignment, NT controls, permutations), and `write_outputs_to_directory()` |
 | `example_high_defaults` | High-MOI example data with package defaults (mixture assignment, complement controls, CRT) |
 | `pairs_constructors` | `construct_positive_control_pairs()`, `construct_cis_pairs()` and `construct_trans_pairs()` |
@@ -44,6 +45,8 @@ and its observation records the R random number generator state at the end.
 | `cache_control_switch` | Switching from NT to complement controls after calibration |
 | `cache_control_switch_cleared` | The same with the cached fits cleared by hand |
 | `edge_duplicate_pairs`, `edge_no_passing_pairs` | Rejected requests |
+| `edge_calibration_group_after_qc` | QC removes every cell assigned to two of four non-targeting guides. Calibration then rejects a requested group of three |
+| `edge_two_sided_empirical_ties` | Constant expression and an intercept-only model give tied observed and resampled statistics. The two-sided empirical p-value is 1 and the pair is not significant |
 | `edge_intercept_only_nt` | `~ 1` with NT controls |
 | `saved_object_0_99_0` | Loading a saved 0.99.0 object, and running discovery on it |
 

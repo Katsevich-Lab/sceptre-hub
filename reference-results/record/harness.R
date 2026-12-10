@@ -355,7 +355,7 @@ consistency_capture <- function(code) {
 }
 
 # ---------------------------------------------------------------------------
-# Synthetic workflows (seven settings from #234)
+# Synthetic workflows
 # ---------------------------------------------------------------------------
 
 consistency_workflow_settings <- function() {
@@ -368,6 +368,15 @@ consistency_workflow_settings <- function() {
             side = "both",
             approximation = "skew_normal",
             output = 3L
+        ),
+        low_nt_crt = list(
+            moi = "low",
+            control = "nt_cells",
+            mechanism = "crt",
+            integration = "union",
+            side = "both",
+            approximation = "skew_normal",
+            output = 2L
         ),
         low_complement_perm = list(
             moi = "low",
@@ -1070,6 +1079,48 @@ consistency_case_edge_no_passing_pairs <- function() {
     })
 }
 
+consistency_case_edge_calibration_group_after_qc <- function() {
+    inputs <- consistency_synthetic_inputs()
+    # Remove every cell for two of the four NT guides, so there are still
+    # enough guides for NT controls but too few for a group of three.
+    removed_guides <- c("nt3", "nt4")
+    removed_cells <- which(colSums(inputs$low_grna_matrix[removed_guides, ]) > 0)
+    inputs$remove_cells <- sort(unique(c(inputs$remove_cells, removed_cells)))
+    setting <- consistency_workflow_settings()$low_nt_perm
+    consistency_capture({
+        object <- consistency_prepare_synthetic(inputs, setting)
+        consistency_observe(sceptre::run_calibration_check(
+            object,
+            n_calibration_pairs = 4L,
+            calibration_group_size = 3L,
+            print_progress = FALSE
+        ))
+    })
+}
+
+consistency_case_edge_two_sided_empirical_ties <- function() {
+    inputs <- consistency_synthetic_inputs()
+    # A count of one in every cell gives an intercept of zero and zero
+    # scores while keeping the pair eligible under pairwise QC.
+    inputs$response_matrix["r1", ] <- 1
+    inputs$discovery_pairs <- data.frame(grna_target = "A", response_id = "r1")
+    inputs$positive_control_pairs <- inputs$positive_control_pairs[FALSE, ]
+    setting <- consistency_workflow_settings()$low_complement_perm
+    setting$side <- "both"
+    consistency_capture({
+        object <- consistency_prepare_synthetic(
+            inputs,
+            setting,
+            formula = stats::as.formula("~ 1", env = baseenv())
+        )
+        consistency_observe(sceptre::run_discovery_analysis(
+            object,
+            print_progress = FALSE,
+            output_amount = 3L
+        ))
+    })
+}
+
 # Known bug (A2 #11): `~ 1` with NT controls fails on the reference commit.
 consistency_case_edge_intercept_only_nt <- function() {
     inputs <- consistency_synthetic_inputs()
@@ -1321,6 +1372,16 @@ consistency_cases <- function() {
                 "edge",
                 "Discovery when no pair passes pairwise QC",
                 ignore(consistency_case_edge_no_passing_pairs)
+            ),
+            edge_calibration_group_after_qc = case(
+                "edge",
+                "Calibration group size 3 is rejected after QC leaves only 2 NT guides",
+                ignore(consistency_case_edge_calibration_group_after_qc)
+            ),
+            edge_two_sided_empirical_ties = case(
+                "edge",
+                "All-tied two-sided empirical discovery p-value caps at 1",
+                ignore(consistency_case_edge_two_sided_empirical_ties)
             ),
             edge_intercept_only_nt = case(
                 "edge",
