@@ -56,6 +56,8 @@ observed <- data.frame(
     top_guide = ifelse(cells$grna_n_umis > 0, object@import_grna_assignment_info$max_grna, ""),
     top_guide_fraction = object@import_grna_assignment_info$max_grna_frac_umis
 )
+artifact <- "covariates.csv"
+data.table::fwrite(observed, file.path(out, artifact))
 if (!is.null(case$reference_covariates)) {
     previous_path <- file.path(root, case$reference_covariates)
     previous <- read.delim(gzfile(previous_path), stringsAsFactors = FALSE, quote = "\"",
@@ -65,10 +67,14 @@ if (!is.null(case$reference_covariates)) {
     previous_path <- file.path(root, case$reference_screen$path)
     stopifnot(identical(sha256(previous_path), case$reference_screen$sha256))
     previous <- readRDS(previous_path)
+    expected <- get_cell_covariates(previous)
     columns <- c("response_n_nonzero", "response_n_umis", "response_p_mito", "grna_n_nonzero", "grna_n_umis")
-    stopifnot(isTRUE(all.equal(as.data.frame(cells)[columns],
-                              as.data.frame(get_cell_covariates(previous))[columns], tolerance = 1e-10)),
-              identical(object@import_grna_assignment_info, previous@import_grna_assignment_info))
+    for (column in columns) {
+        comparison <- all.equal(as.double(cells[[column]]), as.double(expected[[column]]),
+                                tolerance = if (column == "response_p_mito") 1e-10 else 0)
+        if (!isTRUE(comparison)) stop("Covariate ", column, ": ", paste(comparison, collapse = "; "))
+    }
+    stopifnot(identical(object@import_grna_assignment_info, previous@import_grna_assignment_info))
 }
 
 backing_hashes <- NULL
@@ -81,8 +87,6 @@ if (disk_backed) {
               identical(as.data.frame(get_cell_covariates(reopened)), as.data.frame(cells)))
     backing_hashes <- setNames(lapply(backing, sha256), basename(backing))
 }
-artifact <- "covariates.csv"
-data.table::fwrite(observed, file.path(out, artifact))
 jsonlite::write_json(list(
     case = case$case, sceptre = target$version, source_commit = target$commit, native_sha256 = target$native,
     adapter_sha256 = sha256(adapter), runtime_sha256 = sha256(runtime),

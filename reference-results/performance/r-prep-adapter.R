@@ -65,7 +65,10 @@ run_assignment <- function(object) {
     result <- do.call(assign_grnas, arguments)
     seconds <- proc.time()[["elapsed"]] - start
     assignments <- get_grna_assignments(result)
-    stopifnot(identical(rownames(assignments), rownames(matrix)), ncol(assignments) == ncol(matrix))
+    order <- match(rownames(matrix), rownames(assignments))
+    stopifnot(nrow(assignments) == nrow(matrix), !anyNA(order), !anyDuplicated(order),
+              ncol(assignments) == ncol(matrix))
+    assignments <- assignments[order, , drop = FALSE]
     audit <- NULL
     if (method == "mixture") {
         # The diagnostic replay happens after the timed, untraced call.
