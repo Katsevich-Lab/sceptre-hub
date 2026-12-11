@@ -52,7 +52,8 @@ prepare_replogle <- function(case) {
     covariates <- c("response_n_umis", "response_n_nonzero", "response_p_mito", "grna_n_umis", "grna_n_nonzero")
     names_needed <- c(
         "FAMILY-FREEZE.json", "COHORT-FREEZE.json", "analysis-source-cells.bin", "gene-ids.txt",
-        "ordered-vector-annotation.csv", "gene-native-view.h5", paste0(covariates, ".bin"),
+        "ordered-vector-annotation.csv", "source-cell-ids.txt", "gene-native-view.h5",
+        "grna-native-view.h5", paste0(covariates, ".bin"),
         "batch.txt", "maximum-guide-index.bin", "maximum-guide-count.bin", "pilot-pairs.csv",
         "ordered-NT-analysis-cells.bin", "target-cells.json", "analysis-full-library-UMIs.bin"
     )
@@ -77,8 +78,22 @@ prepare_replogle <- function(case) {
         ondisc::initialize_odm_from_backing_file(inputs$selected_response$path)
     }
     guide <- ondisc::initialize_odm_from_backing_file(inputs$guides$path)
+    cell_ids <- readLines(input("source-cell-ids.txt"))
     stopifnot(identical(dim(response), c(64L, n)), identical(rownames(response), genes),
-              identical(dim(guide), c(2666L, n)), identical(colnames(response), colnames(guide)))
+              identical(dim(guide), c(2666L, n)), identical(colnames(response), cell_ids))
+    # Legacy ODM does not store cell IDs. Match its full sparse arrays to the
+    # archived guide view whose cell IDs are stored in the same column order.
+    guide_view <- input("grna-native-view.h5")
+    stopifnot(identical(as.character(rhdf5::h5read(guide_view, "counts/genes")), cell_ids),
+              identical(as.character(rhdf5::h5read(guide_view, "counts/barcodes")), rownames(guide)))
+    arrays <- c(ptr = "indptr", j = "indices", x = "data")
+    for (name in names(arrays)) {
+        actual <- rhdf5::h5read(inputs$guides$path, name)
+        expected <- rhdf5::h5read(guide_view, paste0("counts/", arrays[[name]]))
+        if (!identical(as.double(actual), as.double(expected))) {
+            stop("Guide ODM array differs from the archived guide view: ", name)
+        }
+    }
     annotation <- read.csv(input("ordered-vector-annotation.csv"), stringsAsFactors = FALSE)
     stopifnot(identical(rownames(guide), annotation$grna_id))
     read_floats <- function(name, count = n) {
