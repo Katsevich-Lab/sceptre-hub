@@ -26,9 +26,25 @@ data.table::setDTthreads(1L)
 
 preparation_sha256 <- NULL
 if (is.null(case[["prepare"]])) {
-    observed_hash <- sha256(case$prepared$path)
-    stopifnot(identical(observed_hash, case$prepared$sha256))
-    prepared <- list(object = readRDS(case$prepared$path), inputs = list(prepared = observed_hash))
+    archive <- case$prepared
+    backings <- archive[intersect(names(archive), c("response", "guide"))]
+    files <- c(list(screen = archive[c("path", "sha256")]), backings)
+    hashes <- lapply(files, function(file) {
+        actual <- sha256(file$path)
+        stopifnot(identical(actual, file$sha256))
+        actual
+    })
+    object <- if (length(files) == 1L) {
+        result <- readRDS(archive$path)
+        if (inherits(get_response_matrix(result), "odm") || inherits(get_grna_matrix(result), "odm")) {
+            stop("An ondisc-backed input requires the saved object and both matching ODM files")
+        }
+        result
+    } else {
+        stopifnot(length(files) == 3L)
+        read_ondisc_backed_sceptre_object(archive$path, archive$response$path, archive$guide$path)
+    }
+    prepared <- list(object = object, inputs = hashes)
 } else {
     preparation <- file.path(dirname(adapter), "prepare.R")
     preparation_sha256 <- sha256(preparation)
