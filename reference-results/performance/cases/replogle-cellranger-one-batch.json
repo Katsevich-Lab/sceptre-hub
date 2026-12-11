@@ -1,0 +1,10 @@
+{
+  "case": "replogle-cellranger-one-batch",
+  "require_bound_cpu": true,
+  "timeout_seconds": 1200,
+  "manifest": {
+    "path": "data/projects/sceptre3/benchmarking/import-bench-20261209/input/pilot.tsv",
+    "sha256": "bf78dfd35b7b17fe21530ce7cf5d97601abc6425973f659eea4485a68f9e6ce2"
+  },
+  "reference_covariates": "data/projects/sceptre3/benchmarking/import-bench-20261209/pilot/r/covariates.tsv.gz"
+}

@@ -1,28 +1,10 @@
 # SCEPTRE adapter for timing public analysis calls on prepared inputs.
-args <- commandArgs(TRUE)
-if (length(args) != 7L) {
-    stop("Usage: Rscript r-adapter.R SOURCE LIBRARY VERSION COMMIT NATIVE_SHA256 CASE OUTPUT")
-}
-source_dir <- normalizePath(args[[1L]])
-lib <- normalizePath(args[[2L]])
-out <- normalizePath(args[[7L]])
 adapter <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
-.libPaths(c(lib, .libPaths()))
-suppressPackageStartupMessages(library(sceptre, lib.loc = lib))
-sha256 <- function(path) digest::digest(file = path, algo = "sha256")
-commit <- system2("git", c("-C", shQuote(source_dir), "rev-parse", "HEAD"), stdout = TRUE)
-version <- as.character(packageVersion("sceptre"))
-native <- sha256(getLoadedDLLs()[["sceptre"]][["path"]])
-case <- jsonlite::read_json(args[[6L]], simplifyVector = TRUE)
-description <- read.dcf(file.path(source_dir, "DESCRIPTION"), fields = "Version")
-stopifnot(
-    identical(unname(description[1L, 1L]), version),
-    identical(dirname(normalizePath(find.package("sceptre"))), lib),
-    identical(version, args[[3L]]),
-    identical(commit, args[[4L]]),
-    identical(native, args[[5L]])
-)
-data.table::setDTthreads(1L)
+runtime <- file.path(dirname(adapter), "r-target.R")
+source(runtime)
+target <- load_target(commandArgs(TRUE))
+case <- target$case
+out <- target$out
 
 preparation_sha256 <- NULL
 if (is.null(case[["prepare"]])) {
@@ -104,8 +86,8 @@ observations <- lapply(case$stages, function(stage) {
          eligible = nrow(eligible), artifact = filename, sha256 = sha256(path))
 })
 jsonlite::write_json(list(
-    case = case$case, sceptre = version, source_commit = commit, native_sha256 = native,
-    adapter_sha256 = sha256(adapter), preparation_sha256 = preparation_sha256,
+    case = case$case, sceptre = target$version, source_commit = target$commit, native_sha256 = target$native,
+    adapter_sha256 = sha256(adapter), runtime_sha256 = sha256(runtime), preparation_sha256 = preparation_sha256,
     inputs = prepared$inputs, stages = observations, seed = case$seed, rng = RNGkind(),
     retained_cells = length(object@cells_in_use),
     resamples = list(B1 = object@B1, B2 = object@B2, B3 = object@B3),

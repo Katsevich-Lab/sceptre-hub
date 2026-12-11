@@ -1,0 +1,41 @@
+{
+  "case": "gasperini-ram-crt",
+  "mechanism": "crt",
+  "stages": [
+    "calibration",
+    "power",
+    "discovery"
+  ],
+  "calibration": {
+    "n_calibration_pairs": 1024,
+    "calibration_group_size": 2
+  },
+  "seed": 271828,
+  "require_bound_cpu": true,
+  "timeout_seconds": 14400,
+  "prepare": {
+    "dataset": "gasperini",
+    "files": {
+      "screen": {
+        "path": "sceptre-ram-owner-20261021-tKqtd6/raw-import-execution-r01/run/raw-correctness-ram-main/shared-preanalysis/sceptre_object.rds",
+        "sha256": "7ebb1880f88c7fd0090d100fc8d84d2c6707d72f199ad5fc6fc483af2be1cbbd"
+      },
+      "family": {
+        "path": "sceptre-ram-owner-20261021-tKqtd6/crt11d-matched-1w-resource-r02-20261022-ml7sagix/families/large1024.rds",
+        "sha256": "6e8637b9a12e7fa0779a95d67d74ae42ee36b4479a89d9583e9463df5f3433bf"
+      },
+      "retained_cells": {
+        "path": "pdex-gasperini-20261022/inputs/source-cells-i32le.bin"
+      },
+      "calibration": {
+        "path": "pdex-gasperini-20261022/inputs/crt-calibration-pairs.csv"
+      },
+      "power": {
+        "path": "pdex-gasperini-20261022/inputs/crt-power-pairs.csv"
+      },
+      "discovery": {
+        "path": "pdex-gasperini-20261022/inputs/crt-discovery-pairs.csv"
+      }
+    }
+  }
+}

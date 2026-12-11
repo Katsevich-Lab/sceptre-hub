@@ -1,0 +1,71 @@
+# Time the public Cell Ranger import, then verify and reopen the output.
+adapter <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+runtime <- file.path(dirname(adapter), "r-target.R")
+source(runtime)
+target <- load_target(commandArgs(TRUE))
+case <- target$case
+out <- target$out
+root <- Sys.getenv("SCEPTRE_BENCH_DATA_ROOT")
+stopifnot(nzchar(root), dir.exists(root))
+manifest_path <- file.path(root, case$manifest$path)
+manifest_sha <- sha256(manifest_path)
+stopifnot(identical(manifest_sha, case$manifest$sha256))
+batches <- read.delim(manifest_path, stringsAsFactors = FALSE)
+stopifnot(nrow(batches) > 0L, all(dir.exists(batches$directory)))
+files <- unlist(lapply(batches$directory, function(directory) {
+    file.path(directory, c("matrix.mtx.gz", "features.tsv.gz", "barcodes.tsv.gz"))
+}))
+input_hashes <- setNames(lapply(files, sha256), files)
+
+features <- read.delim(gzfile(file.path(batches$directory[[1L]], "features.tsv.gz")),
+                       header = FALSE, quote = "", comment.char = "")
+guide_ids <- features[[1L]][features[[3L]] == "CRISPR Guide Capture"]
+guide_metadata <- data.frame(grna_id = guide_ids, grna_target = guide_ids)
+backing_dir <- file.path(out, "counts")
+start <- proc.time()[["elapsed"]]
+object <- import_data_from_cellranger(
+    directories = batches$directory, moi = "low", grna_target_data_frame = guide_metadata,
+    use_ondisc = TRUE, directory_to_write = backing_dir
+)
+seconds <- proc.time()[["elapsed"]] - start
+
+rna <- get_response_matrix(object)
+guides <- get_grna_matrix(object)
+cells <- get_cell_covariates(object)
+stopifnot(nrow(cells) == sum(batches$cells), ncol(rna) == nrow(cells), ncol(guides) == nrow(cells),
+          sum(cells$response_n_nonzero + cells$grna_n_nonzero) == sum(batches$nnz))
+barcodes <- Map(function(directory, batch) {
+    paste0(batch, ":", readLines(gzfile(file.path(directory, "barcodes.tsv.gz"))))
+}, batches$directory, batches$batch)
+observed <- data.frame(
+    cell = unlist(barcodes, use.names = FALSE), batch = rep(batches$batch, batches$cells),
+    rna_nnz = cells$response_n_nonzero, rna_umis = cells$response_n_umis,
+    mito_fraction = cells$response_p_mito, guide_nnz = cells$grna_n_nonzero,
+    guide_umis = cells$grna_n_umis,
+    top_guide = ifelse(cells$grna_n_umis > 0, object@import_grna_assignment_info$max_grna, ""),
+    top_guide_fraction = object@import_grna_assignment_info$max_grna_frac_umis
+)
+previous_path <- file.path(root, case$reference_covariates)
+previous <- read.delim(gzfile(previous_path), stringsAsFactors = FALSE, quote = "\"",
+                       colClasses = c(cell = "character", batch = "character", top_guide = "character"))
+stopifnot(isTRUE(all.equal(observed, previous, tolerance = 1e-10)))
+
+write_ondisc_backed_sceptre_object(object, backing_dir)
+backing <- file.path(backing_dir, c("sceptre_object.rds", "gene.odm", "grna.odm"))
+reopened <- do.call(read_ondisc_backed_sceptre_object, as.list(backing))
+stopifnot(identical(dimnames(get_response_matrix(reopened)), dimnames(rna)),
+          identical(dimnames(get_grna_matrix(reopened)), dimnames(guides)),
+          identical(as.data.frame(get_cell_covariates(reopened)), as.data.frame(cells)))
+artifact <- "covariates.csv"
+data.table::fwrite(observed, file.path(out, artifact))
+jsonlite::write_json(list(
+    case = case$case, sceptre = target$version, source_commit = target$commit, native_sha256 = target$native,
+    adapter_sha256 = sha256(adapter), runtime_sha256 = sha256(runtime),
+    inputs = list(manifest_sha256 = manifest_sha, files = input_hashes,
+                  prior_covariates_sha256 = sha256(previous_path)),
+    backing = setNames(lapply(backing, sha256), basename(backing)),
+    response_dim = dim(rna), guide_dim = dim(guides),
+    stages = list(list(stage = "import", seconds = seconds, cells = nrow(cells),
+                      artifact = artifact, sha256 = sha256(file.path(out, artifact)))),
+    session = capture.output(sessionInfo())
+), file.path(out, "observation.json"), auto_unbox = TRUE, pretty = TRUE, digits = NA)
