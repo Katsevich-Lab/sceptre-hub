@@ -39,6 +39,7 @@ object <- import_data_from_cellranger(
     use_ondisc = disk_backed, directory_to_write = backing_dir
 )
 seconds <- proc.time()[["elapsed"]] - start
+jsonlite::write_json(list(import_seconds = seconds), file.path(out, "measurement.json"), auto_unbox = TRUE)
 
 rna <- get_response_matrix(object)
 guides <- get_grna_matrix(object)
@@ -74,7 +75,16 @@ if (!is.null(case$reference_covariates)) {
                                 tolerance = if (column == "response_p_mito") 1e-10 else 0)
         if (!isTRUE(comparison)) stop("Covariate ", column, ": ", paste(comparison, collapse = "; "))
     }
-    stopifnot(identical(object@import_grna_assignment_info, previous@import_grna_assignment_info))
+    # A top-guide fraction is undefined when the cell has zero guide UMIs.
+    # Keep the native values in the artifact and compare only defined entries.
+    defined <- cells$grna_n_umis > 0
+    actual <- object@import_grna_assignment_info
+    reference <- previous@import_grna_assignment_info
+    stopifnot(
+        identical(as.character(actual$max_grna[defined]), as.character(reference$max_grna[defined])),
+        isTRUE(all.equal(as.double(actual$max_grna_frac_umis[defined]),
+                         as.double(reference$max_grna_frac_umis[defined]), tolerance = 1e-10))
+    )
 }
 
 backing_hashes <- NULL
@@ -93,7 +103,7 @@ jsonlite::write_json(list(
     inputs = list(manifest_sha256 = manifest_sha, files = input_hashes,
                   comparison_file_sha256 = sha256(previous_path)),
     file_backed = disk_backed, backing = backing_hashes,
-    response_dim = dim(rna), guide_dim = dim(guides),
+    response_dim = dim(rna), guide_dim = dim(guides), zero_guide_cells = sum(cells$grna_n_umis == 0),
     stages = list(list(stage = "import", seconds = seconds, cells = nrow(cells),
                       artifact = artifact, sha256 = sha256(file.path(out, artifact)))),
     session = capture.output(sessionInfo())
