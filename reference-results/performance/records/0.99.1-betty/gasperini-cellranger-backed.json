@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "case": "gasperini-cellranger-backed",
+  "case_sha256": "c68094e4e2627822484a8427053bddfda4f660b8cc5c060680de6733a5ed9cb7",
+  "target_sha256": "8591c785fd3646fc2a3d776f22d0171ffba6dbd9f04282b2dacc25e14a16f51f",
+  "host": "epyc-4-8",
+  "architecture": "x86_64",
+  "os": "linux",
+  "cpu_affinity": [
+    30
+  ],
+  "slurm_job_id": "12129498",
+  "peak_memory": {
+    "bytes": 18545139712,
+    "scope": "whole-process peak RSS, including setup and validation"
+  },
+  "status": "recorded",
+  "observation": {
+    "case": "gasperini-cellranger-backed",
+    "sceptre": "0.99.1",
+    "source_commit": "20c33349c2c5a0df66589e37f67238e67c53bcb0",
+    "native_sha256": "d12d08cf2d9b9a8d1ad8e7dbd98a7634d9b7d3d92c9b64245c17916bea8d1952",
+    "adapter_sha256": "337f7e2aeaed19d1e056467c4048355c518def7b3aa80c9ecffc4e32e430eea7",
+    "runtime_sha256": "0cd3f8deea795837d7d09042e183b42d7ec9e4eb3c2dda9b7afd44a33ca4e460",
+    "inputs": {
+      "manifest_sha256": {},
+      "files": {
+        "/vast/projects/ekatsevi/wharton/sceptre-ram-owner-20261021-tKqtd6/raw-import-input-r01/input-tenx/matrix.mtx.gz": "354700ad4acc5e536e5b9f6842a24bbf39e0c55837ddc0e3dae710d733699cf0",
+        "/vast/projects/ekatsevi/wharton/sceptre-ram-owner-20261021-tKqtd6/raw-import-input-r01/input-tenx/features.tsv.gz": "3d062496193de6752aeeed94d4fe7d4861510484b8757ba5807805b16a41391d",
+        "/vast/projects/ekatsevi/wharton/sceptre-ram-owner-20261021-tKqtd6/raw-import-input-r01/input-tenx/barcodes.tsv.gz": "5500648db69f7f413d7edbe9d7d1c7ea03dda71ab46d0ccdd89de2b080eb0544"
+      },
+      "comparison_file_sha256": "2ae2a8a51cada3ea1f0f149610ffb8ffe2899a4906601a79824e09ab865b0da4"
+    },
+    "file_backed": true,
+    "backing": {
+      "sceptre_object.rds": "f7ca577ef48ffda567e9e30d2e839f2f850f6d3b8bd41cd9424d56f114624890",
+      "gene.odm": "49553bb35e1d0f2b9b6962f94da3e2b8433bec83a2f461271e61feb40c133986",
+      "grna.odm": "fd635d4dc467e71318a27279a87d4d1613f0073ba5a9fc613f976bed646623f8"
+    },
+    "response_dim": [
+      13135,
+      207324
+    ],
+    "guide_dim": [
+      13077,
+      207324
+    ],
+    "stages": [
+      {
+        "stage": "import",
+        "seconds": 233.835,
+        "cells": 207324,
+        "artifact": "covariates.csv",
+        "sha256": "4581d7687756a6f7600c3189f884e1eca5ecdaa5102bdc203f6d10f5f30c9132"
+      }
+    ],
+    "session": [
+      "R version 4.5.2 (2025-10-31)",
+      "Platform: x86_64-pc-linux-gnu",
+      "Running under: Ubuntu 24.04.5 LTS",
+      "",
+      "Matrix products: default",
+      "BLAS:   /vast/parcc/sw/26.1.zen4/linux-zen4/amdblis-5.2-xzizyeol55r5mecv3xst6pkhqay62zie/lib/libblis-mt.so.5.2.0 ",
+      "LAPACK: /vast/parcc/sw/26.1.zen4/linux-zen4/amdlibflame-5.2-vrn6y3xoyotto7ihavekr73pntb7c4gl/lib/libflame.so;  LAPACK version 3.12.0",
+      "",
+      "locale:",
+      " [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       ",
+      " [4] LC_COLLATE=C.UTF-8     LC_MONETARY=C.UTF-8    LC_MESSAGES=C.UTF-8   ",
+      " [7] LC_PAPER=C.UTF-8       LC_NAME=C              LC_ADDRESS=C          ",
+      "[10] LC_TELEPHONE=C         LC_MEASUREMENT=C.UTF-8 LC_IDENTIFICATION=C   ",
+      "",
+      "time zone: America/New_York",
+      "tzcode source: internal",
+      "",
+      "attached base packages:",
+      "[1] stats     graphics  grDevices utils     datasets  methods   base     ",
+      "",
+      "other attached packages:",
+      "[1] sceptre_0.99.1",
+      "",
+      "loaded via a namespace (and not attached):",
+      " [1] digest_0.6.39       R6_2.6.1            tidyselect_1.2.1   ",
+      " [4] Matrix_1.7-6        lattice_0.23-1      magrittr_2.0.5     ",
+      " [7] glue_1.8.1          tibble_3.3.1        R.utils_2.13.0     ",
+      "[10] pkgconfig_2.0.3     generics_0.1.4      ondisc_1.3.5       ",
+      "[13] dplyr_1.2.1         lifecycle_1.0.5     Rhdf5lib_1.32.0    ",
+      "[16] cli_3.6.6           R.methodsS3_1.8.2   vctrs_0.7.3        ",
+      "[19] grid_4.5.2          data.table_1.18.6.1 compiler_4.5.2     ",
+      "[22] R.oo_1.27.1         tools_4.5.2         pillar_1.11.1      ",
+      "[25] Rcpp_1.1.2          rlang_1.3.0         jsonlite_2.0.0     "
+    ]
+  },
+  "run_date": "2026-12-11",
+  "source_build_job": "12129120",
+  "ondisc_commit": "589803edea2a66ad15e7f07186bee16c7739ab8c",
+  "runner_revision": "a9253e889b1589f9f5fd69717e83f30e6e622c24",
+  "artifact_directory": "/vast/projects/ekatsevi/wharton/data/projects/sceptre3/benchmarking/reference-0991-20261211.mdVzD1/gasperini-cellranger-backed",
+  "scientific_verification": "The import matched the frozen per-cell counts, guide summary, and coverage on the full staged input. Any disk-backed output was reopened with exactly the same axes and per-cell values."
+}
