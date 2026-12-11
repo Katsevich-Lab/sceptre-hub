@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "case": "replogle-cellranger-one-batch",
+  "case_sha256": "aec6a8851711fec3c1fc3d3c0bc352e5b3dc3f21bbaf70bd249242dbc87398e4",
+  "target_sha256": "2bd59abd9c4c1f979eff7c646177ac1bdf48b88e372dda061f81a938d75c7e0b",
+  "host": "epyc-1-2",
+  "architecture": "x86_64",
+  "os": "linux",
+  "cpu_affinity": [
+    61
+  ],
+  "slurm_job_id": "12129391",
+  "peak_memory": {
+    "bytes": 1368010752,
+    "scope": "whole-process peak RSS, including setup and validation"
+  },
+  "status": "recorded",
+  "observation": {
+    "case": "replogle-cellranger-one-batch",
+    "sceptre": "0.99.1",
+    "source_commit": "20c33349c2c5a0df66589e37f67238e67c53bcb0",
+    "native_sha256": "d12d08cf2d9b9a8d1ad8e7dbd98a7634d9b7d3d92c9b64245c17916bea8d1952",
+    "adapter_sha256": "7e6bc910f589f5574f46a820538e5fb634225c49392a6ad4b92d520a44a4c035",
+    "runtime_sha256": "0cd3f8deea795837d7d09042e183b42d7ec9e4eb3c2dda9b7afd44a33ca4e460",
+    "inputs": {
+      "manifest_sha256": "bf78dfd35b7b17fe21530ce7cf5d97601abc6425973f659eea4485a68f9e6ce2",
+      "files": {
+        "/vast/projects/ekatsevi/wharton/data/projects/sceptre3/benchmarking/import-bench-20261209/input/batch_1/matrix.mtx.gz": "3d87334e7dad57d82dc68a98bfc2a60d49941785bdddf116a0594df60d8a03d2",
+        "/vast/projects/ekatsevi/wharton/data/projects/sceptre3/benchmarking/import-bench-20261209/input/batch_1/features.tsv.gz": "55e80e71950b46e19354b174110a5b936d0fa8c8b8c1f46b64101921d091affe",
+        "/vast/projects/ekatsevi/wharton/data/projects/sceptre3/benchmarking/import-bench-20261209/input/batch_1/barcodes.tsv.gz": "6af69cd5aef481f7265452ae46cc61bae7b5cde9a99dfefb09576204957c69ec"
+      },
+      "prior_covariates_sha256": "e90ab08597903691a0f5f7cb80961a6c619833423bf5b975db3d09c5abd311ed"
+    },
+    "backing": {
+      "sceptre_object.rds": "f29bb9ebd1f72705405deeb1145ce023da9f5d845615f6bdc2d32f0346477189",
+      "gene.odm": "d1378849fa0e7385e3b699f14c1569f5ed9508bf9390b8c21c3b837868fad4d3",
+      "grna.odm": "e5995510da75f00b49159c9717ee78cedeeade99e7c4ecd59542a2a9f7044c1e"
+    },
+    "response_dim": [
+      36601,
+      11703
+    ],
+    "guide_dim": [
+      5346,
+      11703
+    ],
+    "stages": [
+      {
+        "stage": "import",
+        "seconds": 16.848,
+        "cells": 11703,
+        "artifact": "covariates.csv",
+        "sha256": "fef9780263eded7b87729f7e7d0353eb49a88dff57bd95f7be951f20be08f52b"
+      }
+    ],
+    "session": [
+      "R version 4.5.2 (2025-10-31)",
+      "Platform: x86_64-pc-linux-gnu",
+      "Running under: Ubuntu 24.04.5 LTS",
+      "",
+      "Matrix products: default",
+      "BLAS:   /vast/parcc/sw/26.1.zen4/linux-zen4/amdblis-5.2-xzizyeol55r5mecv3xst6pkhqay62zie/lib/libblis-mt.so.5.2.0 ",
+      "LAPACK: /vast/parcc/sw/26.1.zen4/linux-zen4/amdlibflame-5.2-vrn6y3xoyotto7ihavekr73pntb7c4gl/lib/libflame.so;  LAPACK version 3.12.0",
+      "",
+      "locale:",
+      " [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       ",
+      " [4] LC_COLLATE=C.UTF-8     LC_MONETARY=C.UTF-8    LC_MESSAGES=C.UTF-8   ",
+      " [7] LC_PAPER=C.UTF-8       LC_NAME=C              LC_ADDRESS=C          ",
+      "[10] LC_TELEPHONE=C         LC_MEASUREMENT=C.UTF-8 LC_IDENTIFICATION=C   ",
+      "",
+      "time zone: America/New_York",
+      "tzcode source: internal",
+      "",
+      "attached base packages:",
+      "[1] stats     graphics  grDevices utils     datasets  methods   base     ",
+      "",
+      "other attached packages:",
+      "[1] sceptre_0.99.1",
+      "",
+      "loaded via a namespace (and not attached):",
+      " [1] digest_0.6.39       R6_2.6.1            tidyselect_1.2.1   ",
+      " [4] Matrix_1.7-6        lattice_0.23-1      magrittr_2.0.5     ",
+      " [7] glue_1.8.1          tibble_3.3.1        R.utils_2.13.0     ",
+      "[10] pkgconfig_2.0.3     generics_0.1.4      ondisc_1.3.5       ",
+      "[13] dplyr_1.2.1         lifecycle_1.0.5     Rhdf5lib_1.32.0    ",
+      "[16] cli_3.6.6           R.methodsS3_1.8.2   vctrs_0.7.3        ",
+      "[19] grid_4.5.2          data.table_1.18.6.1 compiler_4.5.2     ",
+      "[22] R.oo_1.27.1         tools_4.5.2         pillar_1.11.1      ",
+      "[25] Rcpp_1.1.2          rlang_1.3.0         jsonlite_2.0.0     "
+    ]
+  },
+  "run_date": "2026-12-11",
+  "source_build_job": "12129120",
+  "ondisc_commit": "589803edea2a66ad15e7f07186bee16c7739ab8c",
+  "runner_revision": "84c9f3f0e999e713627e77a5a001920930f32045",
+  "artifact_directory": "/vast/projects/ekatsevi/wharton/data/projects/sceptre3/benchmarking/reference-0991-20261211.mdVzD1/replogle-cellranger-one-batch-r03",
+  "scientific_verification": "All 11,703 per-cell covariate rows matched the prior single-batch import. The stored RNA and guide matrices and RDS archive reopened together with the same axes and covariates."
+}

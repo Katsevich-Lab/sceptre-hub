@@ -1,11 +1,21 @@
-# Betty performance pilots
+# Betty performance reference
 
 The first two workloads reuse the October Gasperini and Replogle definitions.
 
 - **Gasperini** runs calibration, power, and discovery in that order, with an empty fit cache at the start and 1,024 requested discovery pairs. Model fits carry forward between stages.
 - **Replogle RD7** runs discovery for the original 64-response by 32-target panel. The selected RNA counts are in RAM and the original guide counts stay disk-backed. Setup retains the original full-screen RNA covariates and checks the retained cells, control cells, and treatment groups before timing.
 
-These workloads are the first association cases in the [reference plan](../implementation-plan.md). Raw import, assignment, and the other storage and resampling cases also need performance records.
+These workloads are the first association cases in the [reference plan](../implementation-plan.md). The raw-import pilot uses RD7 batch 1 and compares its per-cell covariates with the saved December import. The complete matrix is tracked in [Hub issue #17](https://github.com/Katsevich-Lab/sceptre-hub/issues/17).
+
+## Saved 0.99.1 runs
+
+| Case | Timed public calls | Whole-process peak RSS |
+| --- | --- | ---: |
+| [Gasperini RAM permutation](records/0.99.1-betty/gasperini-ram-permutation.json) | Calibration 531.5 s, power 6.2 s, discovery 70.2 s | 15.25 GiB |
+| [Replogle RD7 selected-RNA permutation](records/0.99.1-betty/replogle-selected-rna-permutation.json) | Discovery 558.8 s | 2.86 GiB |
+| [Replogle RD7 Cell Ranger batch 1](records/0.99.1-betty/replogle-cellranger-one-batch.json) | Import 16.8 s | 1.27 GiB |
+
+Each record gives the package and runner revisions, input and output digests, Slurm job ID, and Betty artifact directory. The RSS column is the high-water mark for the whole R process, including preparation and verification.
 
 ## Run a pilot
 
