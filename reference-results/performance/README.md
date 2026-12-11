@@ -13,8 +13,10 @@ In 0.99.1, backed response counts support permutations. The CRT cases hold respo
 
 | Case | Timed public calls | Whole-process peak RSS |
 | --- | --- | ---: |
+| [Gasperini backed permutation](records/0.99.1-betty/gasperini-backed-permutation.json) | calibration 880.4 s, power 7.0 s, discovery 74.6 s | 2.22 GiB |
 | [Gasperini backed QC](records/0.99.1-betty/gasperini-backed-qc.json) | qc 202.7 s | 0.48 GiB |
 | [Gasperini Matrix Market import to ODM](records/0.99.1-betty/gasperini-cellranger-backed.json) | import 233.8 s | 17.27 GiB |
+| [Gasperini Matrix Market import to RAM](records/0.99.1-betty/gasperini-cellranger-ram.json) | import 301.1 s | 30.05 GiB |
 | [Gasperini maximum assignment](records/0.99.1-betty/gasperini-maximum-assignment.json) | assignment 12.6 s | 11.51 GiB |
 | [Gasperini mixture assignment](records/0.99.1-betty/gasperini-mixture-assignment.json) | assignment 7.0 s | 11.52 GiB |
 | [Gasperini QC](records/0.99.1-betty/gasperini-qc.json) | qc 21.1 s | 14.39 GiB |
@@ -32,6 +34,8 @@ In 0.99.1, backed response counts support permutations. The CRT cases hold respo
 | [Replogle RD7 thresholding assignment](records/0.99.1-betty/replogle-thresholding-assignment.json) | assignment 76.0 s | 1.93 GiB |
 
 Each record gives the package and runner revisions, input and output digests, Slurm job ID, and Betty artifact directory. The RSS column is the high-water mark for the whole R process, including preparation and verification.
+
+The Gasperini RAM and backed permutation runs produced byte-identical calibration, power, and discovery tables. The Replogle RAM and backed discovery tables were also byte-identical. The Gasperini import covariates matched across all 207,324 cells for defined values. Four zero-guide cells retained their storage-specific representation of the undefined top-guide fraction.
 
 ## Run a pilot
 
