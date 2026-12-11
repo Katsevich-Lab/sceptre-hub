@@ -36,6 +36,7 @@ and its observation records the R random number generator state at the end.
 | `assign_high_mixture`, `assign_high_thresholding` | `assign_grnas()` on the high-MOI example data |
 | `workflow_*` (8 cases) | The full workflow on synthetic data: import, parameters, assignment, QC, calibration, power and discovery. Low and high MOI; NT and complement controls; permutations and CRT; union, Bonferroni and singleton integration; each side; skew-normal or no approximation; output amounts 1 to 3 |
 | `workflow_low_nt_crt` | Full low-MOI workflow using the CRT with non-targeting cells as controls |
+| `workflow_low_nt_perm_ondisc` | Low-MOI workflow through discovery on 1,024 synthetic cells, with RNA and guide counts on disk and permutations with non-targeting controls |
 | `example_low_defaults` | Low-MOI example data with package defaults (maximum assignment, NT controls, permutations), and `write_outputs_to_directory()` |
 | `example_high_defaults` | High-MOI example data with package defaults (mixture assignment, complement controls, CRT) |
 | `pairs_constructors` | `construct_positive_control_pairs()`, `construct_cis_pairs()` and `construct_trans_pairs()` |
@@ -128,6 +129,11 @@ on Linux; its internal check still runs.
 
 Reading the gzipped Cell Ranger example files needs `R.utils`, which
 `data.table::fread()` uses.
+
+The disk-backed case uses ondisc 1.3.5 at upstream commit `589803e`
+with the [pairwise QC fix](https://github.com/timothy-barry/ondisc/pull/29).
+It creates both ODM files in a temporary directory, reads their counts
+through ondisc’s row reader, and discards the files after the case.
 
 ## Recording
 

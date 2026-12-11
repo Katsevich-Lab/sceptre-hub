@@ -377,6 +377,22 @@
       }
     },
     {
+      "case": "workflow_low_nt_perm_ondisc",
+      "group": "workflow",
+      "description": "Synthetic 1,024-cell data backed by ondisc: low MOI, NT-cell controls, permutations from import to discovery",
+      "file": "workflow/workflow_low_nt_perm_ondisc.json",
+      "functions_called": ["import_data", "set_analysis_parameters", "assign_grnas", "run_qc", "run_calibration_check", "run_power_check", "run_discovery_analysis"],
+      "getters_called": ["get_cell_covariates", "get_grna_assignments", "get_response_matrix", "get_result"],
+      "error": null,
+      "rng": {
+        "uses_random_draws": true,
+        "uses_cpp_mt19937": true,
+        "uses_r_with_seed_4": false,
+        "r_state_changed": true,
+        "sources": ["fisher_yates_sampler", "hybrid_fisher_iwor_sampler", "sample_undercover_pairs_v2"]
+      }
+    },
+    {
       "case": "example_low_defaults",
       "group": "workflow",
       "description": "Low-MOI example data with package defaults: trans pairs, maximum assignment, NT controls, permutations; write_outputs_to_directory()",

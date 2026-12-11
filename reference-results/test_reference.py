@@ -15,7 +15,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import reference as ref  # noqa: E402
 
-CASE_FILES = sorted(p for p in HERE.glob("*/*.json*") if p.name.endswith((".json", ".json.gz")))
+CASE_FILES = sorted(
+    ref.case_file(HERE, entry) for entry in ref.read_manifest(HERE)["cases"]
+)
 
 
 def values_of(case):
@@ -33,9 +35,9 @@ def values_of(case):
 
 def test_case_files_exist():
     assert CASE_FILES, "no case files next to test_reference.py"
-    manifest = ref.read_manifest(HERE)
-    for entry in manifest["cases"]:
-        assert ref.case_file(HERE, entry).exists()
+    assert len(set(CASE_FILES)) == len(CASE_FILES), "duplicate case paths"
+    for path in CASE_FILES:
+        assert path.is_file()
 
 
 @pytest.mark.parametrize("path", CASE_FILES, ids=lambda p: p.name)

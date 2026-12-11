@@ -1,0 +1,22 @@
+{
+  "import_cellranger_two_directories": {
+    "rna_dimensions": ["observation", "value", "response_matrix", "dim"],
+    "rna_ids": ["observation", "value", "response_matrix", "dimnames"],
+    "rna_counts": ["observation", "value", "tables", "response_matrix"],
+    "guide_dimensions": ["observation", "value", "grna_matrix", "dim"],
+    "guide_ids": ["observation", "value", "grna_matrix", "dimnames"],
+    "guide_counts": ["observation", "value", "tables", "grna_matrix"],
+    "cell_covariates": ["observation", "value", "tables", "cell_covariates"]
+  },
+  "workflow_low_nt_perm": {
+    "cell_covariates": ["observation", "value", "tables", "cell_covariates"],
+    "guide_assignments": ["observation", "value", "tables", "grna_assignments"],
+    "retained_cells": ["internal", "value$internal", "cells_in_use"],
+    "calibration_pairs": ["internal", "value$internal", "negative_control_pairs"],
+    "power_pair_qc": ["internal", "value$internal", "tables", "positive_control_pairs_with_info"],
+    "discovery_pair_qc": ["internal", "value$internal", "tables", "discovery_pairs_with_info"],
+    "calibration": ["observation", "value", "tables", "calibration_result"],
+    "power": ["observation", "value", "tables", "power_result"],
+    "discovery": ["observation", "value", "tables", "discovery_result"]
+  }
+}

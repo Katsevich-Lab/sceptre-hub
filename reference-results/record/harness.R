@@ -24,9 +24,8 @@ consistency_case_seed <- 271828L
 # response has a well-determined dispersion: with Poisson counts the estimate
 # is near the 1000 cap and moves with floating-point round-off, which made
 # results differ between platforms.
-consistency_synthetic_inputs <- function() {
+consistency_synthetic_inputs <- function(n = 160L) {
     withr::with_seed(consistency_input_seed, {
-        n <- 160L
         counts <- function(k, mu) stats::rnbinom(k, size = 2, mu = mu)
         guide_ids <- c("a1", "a2", "b1", "b2", "nt1", "nt2", "nt3", "nt4")
         targets <- c("A", "A", "B", "B", rep("non-targeting", 4L))
@@ -162,6 +161,12 @@ consistency_plain <- function(x) {
 }
 
 consistency_matrix_table <- function(m) {
+    if (methods::is(m, "odm")) {
+        # The fixtures are small. Read each backed row through ondisc's interface.
+        matrix_values <- do.call(rbind, lapply(seq_len(nrow(m)), function(i) m[i]))
+        dimnames(matrix_values) <- dimnames(m)
+        m <- methods::as(Matrix::Matrix(matrix_values, sparse = TRUE), "generalMatrix")
+    }
     m <- methods::as(m, "TsparseMatrix")
     out <- data.frame(
         row = as.integer(m@i + 1L),
@@ -435,13 +440,14 @@ consistency_workflow_settings <- function() {
     )
 }
 
-consistency_import_synthetic <- function(inputs, setting) {
+consistency_import_synthetic <- function(inputs, setting, ...) {
     sceptre::import_data(
         response_matrix = inputs$response_matrix,
         grna_matrix = inputs[[paste0(setting$moi, "_grna_matrix")]],
         grna_target_data_frame = inputs$grna_target_data_frame,
         extra_covariates = inputs$extra_covariates,
-        moi = setting$moi
+        moi = setting$moi,
+        ...
     )
 }
 
@@ -460,9 +466,10 @@ consistency_prepare_synthetic <- function(
     inputs,
     setting,
     threshold = 40,
-    formula = stats::as.formula("~ batch + z", env = baseenv())
+    formula = stats::as.formula("~ batch + z", env = baseenv()),
+    ...
 ) {
-    object <- consistency_import_synthetic(inputs, setting)
+    object <- consistency_import_synthetic(inputs, setting, ...)
     object <- sceptre::set_analysis_parameters(
         object,
         discovery_pairs = inputs$discovery_pairs,
@@ -483,10 +490,14 @@ consistency_prepare_synthetic <- function(
     consistency_qc_synthetic(object, inputs)
 }
 
-consistency_run_workflow <- function(setting, parallel = FALSE) {
-    inputs <- consistency_synthetic_inputs()
+consistency_run_workflow <- function(
+    setting,
+    parallel = FALSE,
+    inputs = consistency_synthetic_inputs(),
+    ...
+) {
     consistency_capture({
-        object <- consistency_prepare_synthetic(inputs, setting)
+        object <- consistency_prepare_synthetic(inputs, setting, ...)
         prepared <- consistency_internal_part(object@response_precomputations)
         object <- sceptre::run_calibration_check(
             object,
@@ -518,6 +529,18 @@ consistency_run_workflow <- function(setting, parallel = FALSE) {
         out$summary <- consistency_summary_text(object)
         out
     })
+}
+
+consistency_workflow_low_nt_perm_ondisc <- function() {
+    directory <- tempfile("odm-")
+    on.exit(unlink(directory, recursive = TRUE))
+    consistency_run_workflow(
+        consistency_workflow_settings()$low_nt_perm,
+        # ondisc 1.2.0 requires more than 1,000 stored entries per matrix.
+        inputs = consistency_synthetic_inputs(n = 1024L),
+        use_ondisc = TRUE,
+        directory_to_write = directory
+    )
 }
 
 # Order cached response fits by name, so that two-worker runs (whose caches
@@ -1316,6 +1339,14 @@ consistency_cases <- function() {
         ),
         workflow,
         list(
+            workflow_low_nt_perm_ondisc = case(
+                "workflow",
+                paste(
+                    "Synthetic 1,024-cell data backed by ondisc: low MOI,",
+                    "NT-cell controls, permutations from import to discovery"
+                ),
+                ignore(consistency_workflow_low_nt_perm_ondisc)
+            ),
             example_low_defaults = case(
                 "workflow",
                 paste(

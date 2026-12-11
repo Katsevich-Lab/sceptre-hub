@@ -1,6 +1,7 @@
 # Reference results as JSON
 
 The [reference infrastructure plan](implementation-plan.md) covers correctness checks, on-demand benchmarks, and how each package version runs the shared cases.
+The [portable correctness pilot](portable/) runs two cases through the same interface against separate package installations.
 
 sceptre's reference cases, as JSON that can be read without R. This folder
 is the one copy of the reference results, and [`record/`](record/) holds the
