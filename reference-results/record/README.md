@@ -119,6 +119,12 @@ suite compares at a relative tolerance of 1e-8 there, and at 1e-6 on Linux.
 Every decision (QC, significance, pair identity, assignments) must be
 identical under both.
 
+In `edge_two_sided_empirical_ties`, the constant response's fitted intercept
+is theoretically zero. For this internal coefficient alone, two finite values
+whose absolute magnitudes are at most machine epsilon agree in a tolerant
+comparison. The recorded values, exact comparisons, and public checks are
+preserved.
+
 Known Linux difference: in `edge_intercept_only_nt`, the permutation null
 statistics take few distinct values, and some equal the observed statistic.
 Whether a tie counts as "at least as extreme" then depends on the last bit of
