@@ -1,11 +1,11 @@
 #!/bin/sh
 # Builds the SCEPTRE site in site/_site: a home page, the roadmap, under
-# file-formats/ the two formats, and the pysceptre mirror list. The sources are
+# file-formats/ the two formats. The sources are
 # index.md here, ROADMAP.md with the work plan drawn by roadmap/build_diagram.py
 # from its issues on GitHub (which needs gh, signed in),
 # the files of the two format folders: SPEC.md and RATIONALE.md, rendered as
-# they are, and overview.qmd, which is run, and the mirror list in
-# pysceptre-mirror/. The folders are copied to a work folder and rendered there
+# they are, and overview.qmd, which is run. The folders are copied to a work
+# folder and rendered there
 # as one Quarto website, so nothing is written into them and no HTML of the site
 # is kept in the repository.
 #
@@ -27,7 +27,7 @@ cp file-formats.md _work/file-formats/index.md
 # the roadmap: its heading becomes the page title, the page is full width for
 # its tables and work plan, the link to the work plan becomes the drawing, an
 # HTML block whose steps show their details and open their issues, and its
-# links to the format folders and the mirror list go to their pages
+# links to the format folders go to their pages
 [ "$(head -n 1 ../ROADMAP.md)" = "# SCEPTRE roadmap" ] || { echo "ROADMAP.md does not start with its heading." >&2; exit 1; }
 python3 ../roadmap/build_diagram.py --fragment _work/work-plan.html
 { printf '```{=html}\n'; cat _work/work-plan.html; printf '```\n'; } > _work/work-plan.block
@@ -36,8 +36,7 @@ printf -- '---\ntitle: Roadmap\npage-layout: full\ntoc: false\n---\n' > _work/ro
 sed -e '1d' \
     -e '/^\[The work plan is drawn/{r _work/work-plan.block' -e 'd;}' \
     -e 's#(perturb-seq-data-format/)#(file-formats/perturb-seq-data-format/overview.qmd)#g' \
-    -e 's#(sceptre-analysis-format/)#(file-formats/sceptre-analysis-format/overview.qmd)#g' \
-    -e 's#(pysceptre-mirror/)#(pysceptre-mirror/overview.qmd)#g' ../ROADMAP.md >> _work/roadmap.qmd
+    -e 's#(sceptre-analysis-format/)#(file-formats/sceptre-analysis-format/overview.qmd)#g' ../ROADMAP.md >> _work/roadmap.qmd
 rm _work/work-plan.html _work/work-plan.block
 for format in perturb-seq-data-format sceptre-analysis-format; do
     if [ ! -d "../$format/verify/out/results" ]; then
@@ -56,9 +55,6 @@ for format in perturb-seq-data-format sceptre-analysis-format; do
     sed -i.bak "s/{{version $format}}/$label/" _work/file-formats/index.md
 done
 rm _work/file-formats/index.md.bak
-# the mirror list: its page shows mirror.json and the latest signature check
-(cd ../pysceptre-mirror && tar -cf - --exclude ./mirror-data.js .) | (mkdir _work/pysceptre-mirror && cd _work/pysceptre-mirror && tar -xf -)
-python3 ../pysceptre-mirror/build_page_data.py --out _work/pysceptre-mirror/mirror-data.js
 quarto render _work
 mv _work/_site _site
 rm -rf _work

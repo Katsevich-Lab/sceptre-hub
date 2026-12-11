@@ -1,5 +1,6 @@
 # Builds the SCEPTRE site and publishes it with GitHub Pages: site/index.md,
-# ROADMAP.md with its work plan, drawn from the work plan issues, the pysceptre mirror list, and from each format folder SPEC.md and RATIONALE.md, rendered as
+# ROADMAP.md with its work plan, drawn from the work plan issues, and from each
+# format folder SPEC.md and RATIONALE.md, rendered as
 # they are, and overview.qmd, which is run and reports the results of the
 # verification suites. The build uses successful Linux artifacts from its checked-out
 # commit when available and runs the corresponding suite otherwise. A change
@@ -26,9 +27,6 @@ on:
       - "sceptre-analysis-format/RATIONALE.md"
       - "sceptre-analysis-format/overview.qmd"
       - "sceptre-analysis-format/analysis_overview.py"
-      - "pysceptre-mirror/**"
-      # the mirror page counts the recorded cases that call each function
-      - "reference-results/**"
       - ".github/workflows/site.yml"
       - ".github/ci-requirements.txt"
   workflow_run:
