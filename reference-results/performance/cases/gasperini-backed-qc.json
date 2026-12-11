@@ -1,0 +1,8 @@
+{
+  "case": "gasperini-backed-qc",
+  "operation": "qc",
+  "prepare_from": "gasperini-backed-permutation",
+  "seed": 271828,
+  "timeout_seconds": 2700,
+  "require_bound_cpu": true
+}

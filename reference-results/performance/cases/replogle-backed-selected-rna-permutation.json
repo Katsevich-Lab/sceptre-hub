@@ -1,0 +1,25 @@
+{
+  "case": "replogle-backed-selected-rna-permutation",
+  "mechanism": "permutations",
+  "stages": [
+    "discovery"
+  ],
+  "seed": 271828,
+  "require_bound_cpu": true,
+  "timeout_seconds": 14400,
+  "prepare": {
+    "dataset": "replogle",
+    "panel_directory": "wilcoxon-cpu-opt-20261023-0ffb/paired-v2",
+    "guides": {
+      "path": "data/external/replogle-2022/processed/rd7/grna.odm"
+    },
+    "selected_response": {
+      "path": "data/projects/sceptre3/benchmarking/reference-0991-20261211.mdVzD1/replogle-selected-odm/selected-response.odm",
+      "sha256": "2ff62d893f93de609f6ab628dfbcd5f33b4b601f51e9186466cfd0fcdfacee0c"
+    },
+    "response_identity": {
+      "path": "data/projects/sceptre3/benchmarking/reference-0991-20261211.mdVzD1/replogle-selected-odm/identity.json",
+      "sha256": "c14329ae3300dc22abdc1ce1a7746a03666e2bd0059f2b3054f31fcea4e1e17a"
+    }
+  }
+}

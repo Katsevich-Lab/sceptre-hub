@@ -67,7 +67,10 @@ prepare_replogle <- function(case, stop_before) {
         list(path = file.path(prepare$panel_directory, name), sha256 = known_hashes[[name]])
     }), names_needed)
     files$guides <- prepare$guides
-    if (!is.null(prepare$selected_response)) files$selected_response <- prepare$selected_response
+    if (!is.null(prepare$selected_response)) {
+        files$selected_response <- prepare$selected_response
+        files$response_identity <- prepare$response_identity
+    }
     inputs <- verify_inputs(files)
 
     n <- 616184L
@@ -86,7 +89,7 @@ prepare_replogle <- function(case, stop_before) {
     guide <- ondisc::initialize_odm_from_backing_file(inputs$guides$path)
     cell_ids <- readLines(input("source-cell-ids.txt"))
     stopifnot(identical(dim(response), c(64L, n)), identical(rownames(response), genes),
-              identical(dim(guide), c(2666L, n)), identical(colnames(response), cell_ids))
+              identical(dim(guide), c(2666L, n)), identical(colnames(response_view), cell_ids))
     # Legacy ODM does not store cell IDs. Match its full sparse arrays to the
     # archived guide view whose cell IDs are stored in the same column order.
     guide_view <- input("grna-native-view.h5")
@@ -115,7 +118,7 @@ prepare_replogle <- function(case, stop_before) {
     covariate_table$grna_feature_w_max_expression <- annotation$grna_id[pmax(winner + 1L, 1L)]
     covariate_table$grna_frac_umis_max_feature <- ifelse(covariate_table$grna_n_umis > 0,
         maximum / covariate_table$grna_n_umis, 0)
-    rownames(covariate_table) <- colnames(response)
+    rownames(covariate_table) <- cell_ids
     stopifnot(identical(covariate_table$response_n_umis[expected_cells],
                         read_floats("analysis-full-library-UMIs", length(expected_cells))))
 
