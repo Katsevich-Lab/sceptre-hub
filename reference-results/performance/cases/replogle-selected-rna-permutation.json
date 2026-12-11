@@ -1,0 +1,13 @@
+{
+  "case": "replogle-selected-rna-permutation",
+  "mechanism": "permutations",
+  "stages": ["discovery"],
+  "seed": 271828,
+  "require_bound_cpu": true,
+  "timeout_seconds": 14400,
+  "prepare": {
+    "dataset": "replogle",
+    "panel_directory": "wilcoxon-cpu-opt-20261023-0ffb/paired-v2",
+    "guides": {"path": "data/external/replogle-2022/processed/rd7/grna.odm"}
+  }
+}
