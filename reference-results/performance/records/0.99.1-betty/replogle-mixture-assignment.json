@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "case": "replogle-mixture-assignment",
+  "case_sha256": "e21479e4770c3e8630c8372f771ce5495892a113103b17023efc20335b81960d",
+  "target_sha256": "bde878e8359469d398f1ce4f0d3699f21c95edd1b5ce5e68d9fa605a98fc8985",
+  "host": "epyc-2-11",
+  "architecture": "x86_64",
+  "os": "linux",
+  "cpu_affinity": [
+    45
+  ],
+  "slurm_job_id": "12129676",
+  "peak_memory": {
+    "bytes": 3939536896,
+    "scope": "whole-process peak RSS, including setup and validation"
+  },
+  "status": "recorded",
+  "observation": {
+    "case": "replogle-mixture-assignment",
+    "sceptre": "0.99.1",
+    "source_commit": "20c33349c2c5a0df66589e37f67238e67c53bcb0",
+    "native_sha256": "d12d08cf2d9b9a8d1ad8e7dbd98a7634d9b7d3d92c9b64245c17916bea8d1952",
+    "adapter_sha256": "ef4ba889c2377b0f0e3c09f113d4a99d678d7e7ca065702c4d9af608026431c7",
+    "runtime_sha256": "0cd3f8deea795837d7d09042e183b42d7ec9e4eb3c2dda9b7afd44a33ca4e460",
+    "preparation_sha256": "62cd80909e27290e342bcaa615c9ff9e10747ac1d2e064ca7ff0a669431ab1ae",
+    "inputs": {
+      "FAMILY-FREEZE.json": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/FAMILY-FREEZE.json",
+        "sha256": "6ea1f3e2df318e37760109a043a750eb2c9ca666332aca4d826bb76d0e45838d"
+      },
+      "COHORT-FREEZE.json": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/COHORT-FREEZE.json",
+        "sha256": "17434255cc156afc1a4020470421b2021890e45fb3789957ed5de1ff441dd78f"
+      },
+      "analysis-source-cells.bin": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/analysis-source-cells.bin",
+        "sha256": "6edc51d20678855cf91dcf4e95f7ea74c48efac5b0787ef737e260a229b7b67f"
+      },
+      "gene-ids.txt": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/gene-ids.txt",
+        "sha256": "0cc93e6a3a32e02834d8942635ae769d1a5a839fd4d78e802bc98db8b08bd460"
+      },
+      "ordered-vector-annotation.csv": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/ordered-vector-annotation.csv",
+        "sha256": "3709ef4ca514157b111f60920543e6140c4dfe941d302c3fa3d422d4edb9c461"
+      },
+      "source-cell-ids.txt": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/source-cell-ids.txt",
+        "sha256": "d60e05c86c90706825b256bc7e16a1a66dafd97b464166de9d3ed8e324c120eb"
+      },
+      "gene-native-view.h5": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/gene-native-view.h5",
+        "sha256": "65d879e5804e78618775167a0a08b3fbeace08f7caca2a1e420c167de19f3bac"
+      },
+      "grna-native-view.h5": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/grna-native-view.h5",
+        "sha256": "f14bfd5b6f41a627f447c1d959894683fe0ca336264907937b2e87fc50da1c38"
+      },
+      "response_n_umis.bin": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/response_n_umis.bin",
+        "sha256": "a79db4e400091deb5147c0f20ae6a6de4a0d78072aa2bc0896946cc87b72479c"
+      },
+      "response_n_nonzero.bin": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/response_n_nonzero.bin",
+        "sha256": "633dbe6516472dfe52633d7b6b3190f5c595c76899ab097126a6b6b8071a2e36"
+      },
+      "response_p_mito.bin": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/response_p_mito.bin",
+        "sha256": "dabda986b994b4f52e6c86888451adabf8d87ca8096a09f5c7d21d738b61303f"
+      },
+      "grna_n_umis.bin": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/grna_n_umis.bin",
+        "sha256": "9363d95b7e9cc49704a54f4b5dc86645605247f4b05569c7ee281dd01ef99a66"
+      },
+      "grna_n_nonzero.bin": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/grna_n_nonzero.bin",
+        "sha256": "ab43d3b2576f460580dfadb4b3206024252a7d28c1b15c8ecfc61b7c47c8e9fb"
+      },
+      "batch.txt": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/batch.txt",
+        "sha256": "798f011ff0967bb4f72ac494d7300d5baaf764c6b0c5b7147deb98e2c39b5f67"
+      },
+      "maximum-guide-index.bin": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/maximum-guide-index.bin",
+        "sha256": "972b3f6f64e40be8875ff44bf62f37ed81160aae677ab66ef0ad8fe577d8c410"
+      },
+      "maximum-guide-count.bin": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/maximum-guide-count.bin",
+        "sha256": "1c729142eb9aa8d6f7b265172b9e7176b6d8ed4b971f0a0ef7eb012b25f94311"
+      },
+      "pilot-pairs.csv": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/pilot-pairs.csv",
+        "sha256": "4f0456e603e40c20c74d7a2e30a47d239bbc467556141ce547b30bbef905ca7a"
+      },
+      "ordered-NT-analysis-cells.bin": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/ordered-NT-analysis-cells.bin",
+        "sha256": "18002252fed760e3e84c49abb2017b1f6a1602ba51f5ca0cf30e9ab70954a99c"
+      },
+      "target-cells.json": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/target-cells.json",
+        "sha256": "90d62db410ea3ddcd84188ebf69d5eb4fc641553609554f698dd4ed682e44869"
+      },
+      "analysis-full-library-UMIs.bin": {
+        "path": "/vast/projects/ekatsevi/wharton/wilcoxon-cpu-opt-20261023-0ffb/paired-v2/analysis-full-library-UMIs.bin",
+        "sha256": "8394f904358bd5b11346be127efdbd35b01c4a57b00c5bd60f87462aa3e9e112"
+      },
+      "guides": {
+        "path": "/vast/projects/ekatsevi/wharton/data/external/replogle-2022/processed/rd7/grna.odm",
+        "sha256": "8a4ba2b54270513212c52468129bac07715015a6275967921f9606cd72b20d11"
+      }
+    },
+    "base_case_sha256": "bc062148cff20e15ee2a21ee88ea2d033f9783d0e74c0bb65a1072054a6e1b7e",
+    "seed": 271828,
+    "session": [
+      "R version 4.5.2 (2025-10-31)",
+      "Platform: x86_64-pc-linux-gnu",
+      "Running under: Ubuntu 24.04.5 LTS",
+      "",
+      "Matrix products: default",
+      "BLAS:   /vast/parcc/sw/26.1.zen4/linux-zen4/amdblis-5.2-xzizyeol55r5mecv3xst6pkhqay62zie/lib/libblis-mt.so.5.2.0 ",
+      "LAPACK: /vast/parcc/sw/26.1.zen4/linux-zen4/amdlibflame-5.2-vrn6y3xoyotto7ihavekr73pntb7c4gl/lib/libflame.so;  LAPACK version 3.12.0",
+      "",
+      "locale:",
+      " [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       ",
+      " [4] LC_COLLATE=C.UTF-8     LC_MONETARY=C.UTF-8    LC_MESSAGES=C.UTF-8   ",
+      " [7] LC_PAPER=C.UTF-8       LC_NAME=C              LC_ADDRESS=C          ",
+      "[10] LC_TELEPHONE=C         LC_MEASUREMENT=C.UTF-8 LC_IDENTIFICATION=C   ",
+      "",
+      "time zone: America/New_York",
+      "tzcode source: internal",
+      "",
+      "attached base packages:",
+      "[1] stats     graphics  grDevices utils     datasets  methods   base     ",
+      "",
+      "other attached packages:",
+      "[1] sceptre_0.99.1",
+      "",
+      "loaded via a namespace (and not attached):",
+      " [1] crayon_1.5.3          vctrs_0.7.3           cli_3.6.6            ",
+      " [4] rlang_1.3.0           generics_0.1.4        jsonlite_2.0.0       ",
+      " [7] data.table_1.18.6.1   DelayedArray_0.36.1   h5mread_1.2.1        ",
+      "[10] glue_1.8.1            S4Vectors_0.48.1      ondisc_1.3.5         ",
+      "[13] stats4_4.5.2          MatrixGenerics_1.22.0 grid_4.5.2           ",
+      "[16] tibble_3.3.1          abind_1.4-8           lifecycle_1.0.5      ",
+      "[19] IRanges_2.44.0        Rhdf5lib_1.32.0       compiler_4.5.2       ",
+      "[22] dplyr_1.2.1           pkgconfig_2.0.3       Rcpp_1.1.2           ",
+      "[25] rhdf5filters_1.22.0   XVector_0.50.0        rhdf5_2.54.1         ",
+      "[28] lattice_0.23-1        digest_0.6.39         R6_2.6.1             ",
+      "[31] tidyselect_1.2.1      SparseArray_1.10.10   pillar_1.11.1        ",
+      "[34] HDF5Array_1.38.0      magrittr_2.0.5        Matrix_1.7-6         ",
+      "[37] withr_3.0.3           tools_4.5.2           matrixStats_1.5.0    ",
+      "[40] S4Arrays_1.10.1       BiocGenerics_0.56.0  "
+    ],
+    "stages": [
+      {
+        "stage": "assignment",
+        "artifact": "assignment.rds",
+        "sha256": "abfcbf58201a34168363521b132fc8751069fb7ce74b328e843869ff946f2bed",
+        "seconds": 190.541,
+        "guides": [
+          "7455_RPL27_P1P2_ENSG00000131469",
+          "4684_LSG1_P1P2_ENSG00000041802",
+          "3308_GBF1_P1P2_ENSG00000107862",
+          "83_ACIN1_P2_ENSG00000100813",
+          "4130_INO80_P1P2_ENSG00000128908",
+          "457_ARHGAP11B_P1P2_ENSG00000284906",
+          "5226_MRPL43_P1P2_ENSG00000055950",
+          "325_ANKRD11_P1P2_ENSG00000167522",
+          "8644_TACC3_P2_ENSG00000013810",
+          "8832_TFAM_P1P2_ENSG00000108064"
+        ],
+        "assigned_memberships": 17720,
+        "mixture_diagnostic": {
+          "em_guides": 10,
+          "fallback_guides": 0
+        }
+      }
+    ]
+  },
+  "run_date": "2026-12-11",
+  "source_build_job": "12129120",
+  "ondisc_commit": "589803edea2a66ad15e7f07186bee16c7739ab8c",
+  "runner_revision": "314af25b443bb1544256dc59742977b0b13f04c9",
+  "artifact_directory": "/vast/projects/ekatsevi/wharton/data/projects/sceptre3/benchmarking/reference-0991-20261211.mdVzD1/replogle-mixture-assignment-r02",
+  "scientific_verification": "The sparse assignment artifact preserves the checked guide IDs and full cell axis. Memberships and empty assignments are recoverable from the saved RDS."
+}

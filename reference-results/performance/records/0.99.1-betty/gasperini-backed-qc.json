@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "case": "gasperini-backed-qc",
+  "case_sha256": "18c201a61be9c12a1e4029e80d17643edf82d1745529d3480113854be0fdb442",
+  "target_sha256": "d7c23a3159a1ddef8607e6593bf74e156c9af1bee6189e23db7e5b8c2e323444",
+  "host": "epyc-4-5",
+  "architecture": "x86_64",
+  "os": "linux",
+  "cpu_affinity": [
+    36
+  ],
+  "slurm_job_id": "12129589",
+  "peak_memory": {
+    "bytes": 512245760,
+    "scope": "whole-process peak RSS, including setup and validation"
+  },
+  "status": "recorded",
+  "observation": {
+    "case": "gasperini-backed-qc",
+    "sceptre": "0.99.1",
+    "source_commit": "20c33349c2c5a0df66589e37f67238e67c53bcb0",
+    "native_sha256": "d12d08cf2d9b9a8d1ad8e7dbd98a7634d9b7d3d92c9b64245c17916bea8d1952",
+    "adapter_sha256": "ad2a403c35cbcdd7088667041c3a09ae68bf5f8fab14d43951dd69d05fef225b",
+    "runtime_sha256": "0cd3f8deea795837d7d09042e183b42d7ec9e4eb3c2dda9b7afd44a33ca4e460",
+    "preparation_sha256": "62cd80909e27290e342bcaa615c9ff9e10747ac1d2e064ca7ff0a669431ab1ae",
+    "inputs": {
+      "screen": {
+        "path": "/vast/projects/ekatsevi/wharton/sceptre-ram-owner-20261021-tKqtd6/raw-import-execution-r01/run/raw-correctness-backed-main/shared-preanalysis/sceptre_object.rds",
+        "sha256": "2ae2a8a51cada3ea1f0f149610ffb8ffe2899a4906601a79824e09ab865b0da4"
+      },
+      "family": {
+        "path": "/vast/projects/ekatsevi/wharton/sceptre-ram-owner-20261021-tKqtd6/crt11d-matched-1w-resource-r02-20261022-ml7sagix/families/large1024.rds",
+        "sha256": "6e8637b9a12e7fa0779a95d67d74ae42ee36b4479a89d9583e9463df5f3433bf"
+      },
+      "retained_cells": {
+        "path": "/vast/projects/ekatsevi/wharton/pdex-gasperini-20261022/inputs/source-cells-i32le.bin",
+        "sha256": "3f46e0342d353ef7e170a14a630e4b5b70148047d249f8f04c98624dfaafd51c"
+      },
+      "calibration": {
+        "path": "/vast/projects/ekatsevi/wharton/pdex-gasperini-20261022/inputs/crt-calibration-pairs.csv",
+        "sha256": "d2f8bd887400c49b2b0b7e6b1a36f2f36a5ca582d8e0f2f7cdacf9820c6401c5"
+      },
+      "power": {
+        "path": "/vast/projects/ekatsevi/wharton/pdex-gasperini-20261022/inputs/crt-power-pairs.csv",
+        "sha256": "850da9d9527b3774ad1034674347ea18cab7791bf2b313370b43c06204f7c0ba"
+      },
+      "discovery": {
+        "path": "/vast/projects/ekatsevi/wharton/pdex-gasperini-20261022/inputs/crt-discovery-pairs.csv",
+        "sha256": "cc08913a7de5198a3755f673484b7a84b872d163336858585c2205632c5cf140"
+      },
+      "response_odm": {
+        "path": "/vast/projects/ekatsevi/wharton/sceptre-ram-owner-20261021-tKqtd6/raw-import-execution-r01/run/raw-correctness-backed-main/counts/gene.odm",
+        "sha256": "8e1b4f86ce6a8496728f9a9186ed94af80e73e6845a28922e6c86998cb49c0ba"
+      },
+      "guide_odm": {
+        "path": "/vast/projects/ekatsevi/wharton/sceptre-ram-owner-20261021-tKqtd6/raw-import-execution-r01/run/raw-correctness-backed-main/counts/grna.odm",
+        "sha256": "f200841c34fe3202e0a684c9ea8ac5219027a59ad3cdda2421bdbd4b2936336c"
+      }
+    },
+    "base_case_sha256": "f9dca9175c8a239cc0d5b160e1c0e988f9df50c972a0423d755e45ee8816e8d6",
+    "seed": 271828,
+    "session": [
+      "R version 4.5.2 (2025-10-31)",
+      "Platform: x86_64-pc-linux-gnu",
+      "Running under: Ubuntu 24.04.5 LTS",
+      "",
+      "Matrix products: default",
+      "BLAS:   /vast/parcc/sw/26.1.zen4/linux-zen4/amdblis-5.2-xzizyeol55r5mecv3xst6pkhqay62zie/lib/libblis-mt.so.5.2.0 ",
+      "LAPACK: /vast/parcc/sw/26.1.zen4/linux-zen4/amdlibflame-5.2-vrn6y3xoyotto7ihavekr73pntb7c4gl/lib/libflame.so;  LAPACK version 3.12.0",
+      "",
+      "locale:",
+      " [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       ",
+      " [4] LC_COLLATE=C.UTF-8     LC_MONETARY=C.UTF-8    LC_MESSAGES=C.UTF-8   ",
+      " [7] LC_PAPER=C.UTF-8       LC_NAME=C              LC_ADDRESS=C          ",
+      "[10] LC_TELEPHONE=C         LC_MEASUREMENT=C.UTF-8 LC_IDENTIFICATION=C   ",
+      "",
+      "time zone: America/New_York",
+      "tzcode source: internal",
+      "",
+      "attached base packages:",
+      "[1] stats     graphics  grDevices utils     datasets  methods   base     ",
+      "",
+      "other attached packages:",
+      "[1] sceptre_0.99.1",
+      "",
+      "loaded via a namespace (and not attached):",
+      " [1] digest_0.6.39       R6_2.6.1            tidyselect_1.2.1   ",
+      " [4] Matrix_1.7-6        lattice_0.23-1      magrittr_2.0.5     ",
+      " [7] glue_1.8.1          tibble_3.3.1        pkgconfig_2.0.3    ",
+      "[10] ondisc_1.3.5        dplyr_1.2.1         generics_0.1.4     ",
+      "[13] lifecycle_1.0.5     Rhdf5lib_1.32.0     cli_3.6.6          ",
+      "[16] grid_4.5.2          vctrs_0.7.3         withr_3.0.3        ",
+      "[19] data.table_1.18.6.1 compiler_4.5.2      tools_4.5.2        ",
+      "[22] pillar_1.11.1       Rcpp_1.1.2          rlang_1.3.0        ",
+      "[25] jsonlite_2.0.0     "
+    ],
+    "stages": [
+      {
+        "stage": "qc",
+        "artifact": "qc.rds",
+        "sha256": "c30bc5effa6c00ead4b0063b28b439c6e5164cb7a4c6881b7e096bd4cc1757d0",
+        "seconds": 202.686,
+        "retained_cells": 201158
+      }
+    ]
+  },
+  "run_date": "2026-12-11",
+  "source_build_job": "12129120",
+  "ondisc_commit": "589803edea2a66ad15e7f07186bee16c7739ab8c",
+  "runner_revision": "3a1948c0dcf582855bc69cf4297eeef30b5b1b82",
+  "artifact_directory": "/vast/projects/ekatsevi/wharton/data/projects/sceptre3/benchmarking/reference-0991-20261211.mdVzD1/gasperini-backed-qc",
+  "scientific_verification": "The retained source cell indices and the discovery pair keys, treatment/control nonzero counts, and QC decisions matched the archived observations."
+}

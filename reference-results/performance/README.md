@@ -7,11 +7,14 @@ The first two workloads reuse the October Gasperini and Replogle definitions.
 
 These workloads use the association panels in the [reference plan](../implementation-plan.md). The Gasperini raw-import cases use the October Matrix Market files arranged as Cell Ranger inputs. The bounded Replogle raw-import case uses RD7 batch 1 and checks its per-cell covariates against the saved December import. Assignment and QC have their own measured calls. Each mixture case retains all cells and the full-screen covariates for ten selected guides, whose IDs and EM outcomes are saved in its run record. The complete matrix is tracked in [Hub issue #17](https://github.com/Katsevich-Lab/sceptre-hub/issues/17).
 
+In 0.99.1, backed response counts support permutations. The CRT cases hold response counts in RAM. Full RD7 import is reserved for release-scale checks.
+
 ## Saved 0.99.1 runs
 
 | Case | Timed public calls | Whole-process peak RSS |
 | --- | --- | ---: |
-| [Gasperini Cell Ranger import to ODM](records/0.99.1-betty/gasperini-cellranger-backed.json) | import 233.8 s | 17.27 GiB |
+| [Gasperini backed QC](records/0.99.1-betty/gasperini-backed-qc.json) | qc 202.7 s | 0.48 GiB |
+| [Gasperini Matrix Market import to ODM](records/0.99.1-betty/gasperini-cellranger-backed.json) | import 233.8 s | 17.27 GiB |
 | [Gasperini maximum assignment](records/0.99.1-betty/gasperini-maximum-assignment.json) | assignment 12.6 s | 11.51 GiB |
 | [Gasperini mixture assignment](records/0.99.1-betty/gasperini-mixture-assignment.json) | assignment 7.0 s | 11.52 GiB |
 | [Gasperini QC](records/0.99.1-betty/gasperini-qc.json) | qc 21.1 s | 14.39 GiB |
@@ -19,8 +22,10 @@ These workloads use the association panels in the [reference plan](../implementa
 | [Gasperini RAM permutation](records/0.99.1-betty/gasperini-ram-permutation.json) | calibration 531.5 s, power 6.2 s, discovery 70.2 s | 15.25 GiB |
 | [Gasperini thresholding assignment](records/0.99.1-betty/gasperini-thresholding-assignment.json) | assignment 5.6 s | 9.23 GiB |
 | [Replogle RD7 backed QC](records/0.99.1-betty/replogle-backed-qc.json) | qc 4.2 s | 1.81 GiB |
+| [Replogle RD7 backed permutation](records/0.99.1-betty/replogle-backed-selected-rna-permutation.json) | discovery 597.3 s | 2.48 GiB |
 | [Replogle RD7 Cell Ranger batch 1](records/0.99.1-betty/replogle-cellranger-one-batch.json) | import 16.8 s | 1.27 GiB |
 | [Replogle RD7 maximum assignment](records/0.99.1-betty/replogle-maximum-assignment.json) | assignment 5.0 s | 1.93 GiB |
+| [Replogle RD7 mixture assignment](records/0.99.1-betty/replogle-mixture-assignment.json) | assignment 190.5 s | 3.67 GiB |
 | [Replogle RD7 QC](records/0.99.1-betty/replogle-qc.json) | qc 3.4 s | 2.11 GiB |
 | [Replogle RD7 selected-RNA CRT](records/0.99.1-betty/replogle-selected-rna-crt.json) | discovery 542.7 s | 2.38 GiB |
 | [Replogle RD7 selected-RNA permutation](records/0.99.1-betty/replogle-selected-rna-permutation.json) | discovery 558.8 s | 2.86 GiB |
