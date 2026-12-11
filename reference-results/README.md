@@ -1,5 +1,7 @@
 # Reference results as JSON
 
+The [reference infrastructure plan](implementation-plan.md) covers correctness checks, on-demand benchmarks, and how each package version runs the shared cases.
+
 sceptre's reference cases, as JSON that can be read without R. This folder
 is the one copy of the reference results, and [`record/`](record/) holds the
 code that defines the cases and records them. sceptre's frozen behavior suite
