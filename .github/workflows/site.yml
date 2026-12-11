@@ -5,7 +5,7 @@
 # commit when available and runs the corresponding suite otherwise. A change
 # to the text of a format, which those workflows do not check, starts this build
 # directly, and so does a change to a work plan issue. Changes to an issue's
-# blocked-by links start no event, so the site is also built once a day. No HTML
+# blocked-by links do not start a GitHub Actions run, so the site also refreshes daily. No HTML
 # of the site is committed.
 name: Site
 
@@ -37,7 +37,9 @@ on:
     branches: [main]
   # the work plan is drawn from these issues; the build skips other issues
   issues:
-    types: [opened, edited, closed, reopened, deleted, labeled, unlabeled, milestoned, demilestoned]
+    types: [opened, edited, closed, reopened, deleted, labeled, unlabeled, milestoned, demilestoned, status_changed]
+  milestone:
+    types: [edited, deleted]
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
@@ -123,13 +125,9 @@ jobs:
           }
           fetch perturb-seq-data-format results-ubuntu-latest || perturb-seq-data-format/verify/run.sh
           fetch sceptre-analysis-format results-format-ubuntu-latest results-writers-ubuntu-latest || sceptre-analysis-format/verify/run.sh
-      # The work plan shows each step's Status from the organization project,
-      # which the workflow's own token cannot read: WORK_PLAN_TOKEN is a token
-      # that can read the project and this repository's issues. Without it the
-      # site still builds, with every open step drawn as to do.
       - name: Build the site
         env:
-          GH_TOKEN: ${{ secrets.WORK_PLAN_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: SCEPTRE_FORMAT_PYTHON="$(command -v python)" site/build.sh
       - uses: actions/upload-pages-artifact@v5
         with:
