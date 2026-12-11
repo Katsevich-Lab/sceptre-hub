@@ -1,0 +1,15 @@
+{
+  "case": "gasperini-maximum-assignment",
+  "operation": "assignment",
+  "prepare_from": "gasperini-ram-permutation",
+  "seed": 271828,
+  "timeout_seconds": 2700,
+  "require_bound_cpu": true,
+  "assignment": {
+    "method": "maximum",
+    "parameters": {
+      "umi_fraction_threshold": 0.8,
+      "min_grna_n_umis_threshold": 5
+    }
+  }
+}

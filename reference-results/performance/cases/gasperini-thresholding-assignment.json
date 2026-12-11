@@ -1,0 +1,14 @@
+{
+  "case": "gasperini-thresholding-assignment",
+  "operation": "assignment",
+  "prepare_from": "gasperini-ram-permutation",
+  "seed": 271828,
+  "timeout_seconds": 2700,
+  "require_bound_cpu": true,
+  "assignment": {
+    "method": "thresholding",
+    "parameters": {
+      "threshold": 5
+    }
+  }
+}

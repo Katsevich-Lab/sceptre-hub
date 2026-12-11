@@ -1,0 +1,25 @@
+{
+  "case": "gasperini-cellranger-backed",
+  "require_bound_cpu": true,
+  "timeout_seconds": 3600,
+  "storage": "backed",
+  "moi": "high",
+  "batches": [
+    {
+      "batch": "gasperini",
+      "directory": "sceptre-ram-owner-20261021-tKqtd6/raw-import-input-r01/input-tenx",
+      "features": 26212,
+      "cells": 207324,
+      "nnz": 711117890
+    }
+  ],
+  "input_sha256": [
+    "354700ad4acc5e536e5b9f6842a24bbf39e0c55837ddc0e3dae710d733699cf0",
+    "3d062496193de6752aeeed94d4fe7d4861510484b8757ba5807805b16a41391d",
+    "5500648db69f7f413d7edbe9d7d1c7ea03dda71ab46d0ccdd89de2b080eb0544"
+  ],
+  "reference_screen": {
+    "path": "sceptre-ram-owner-20261021-tKqtd6/raw-import-execution-r01/run/raw-correctness-backed-main/shared-preanalysis/sceptre_object.rds",
+    "sha256": "2ae2a8a51cada3ea1f0f149610ffb8ffe2899a4906601a79824e09ab865b0da4"
+  }
+}

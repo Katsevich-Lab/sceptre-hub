@@ -15,7 +15,7 @@ read_int32 <- function(path, n) {
     readBin(path, integer(), n = n, size = 4L, endian = "little")
 }
 
-prepare_gasperini <- function(case) {
+prepare_gasperini <- function(case, stop_before) {
     prepare <- case$prepare
     inputs <- verify_inputs(prepare$files)
     files <- lapply(inputs, `[[`, "path")
@@ -35,14 +35,20 @@ prepare_gasperini <- function(case) {
         resampling_mechanism = case$mechanism, resampling_approximation = "skew_normal",
         multiple_testing_method = "BH", multiple_testing_alpha = 0.1
     )
+    if (identical(stop_before, "assignment")) return(list(object = object, inputs = inputs))
     object <- assign_grnas(object, method = "thresholding", threshold = 5, print_progress = FALSE)
+    retained <- read_int32(files$retained_cells, 201158L) + 1L
+    if (identical(stop_before, "qc")) {
+        return(list(object = object, inputs = inputs, retained = retained, qc_args = list(),
+                    discovery = read.csv(files$discovery, stringsAsFactors = FALSE)))
+    }
     object <- run_qc(object)
-    stopifnot(identical(object@cells_in_use, read_int32(files$retained_cells, 201158L) + 1L))
+    stopifnot(identical(object@cells_in_use, retained))
     expected <- lapply(files[c("calibration", "power", "discovery")], read.csv, stringsAsFactors = FALSE)
     list(object = object, inputs = inputs, expected = expected)
 }
 
-prepare_replogle <- function(case) {
+prepare_replogle <- function(case, stop_before) {
     prepare <- case$prepare
     root <- file.path(Sys.getenv("SCEPTRE_BENCH_DATA_ROOT"), prepare$panel_directory)
     input <- function(name) file.path(root, name)
@@ -126,9 +132,16 @@ prepare_replogle <- function(case) {
         resampling_approximation = "skew_normal", multiple_testing_alpha = 0.1,
         grna_integration_strategy = "union"
     )
+    if (identical(stop_before, "assignment")) return(list(object = object, inputs = inputs))
     object <- assign_grnas(object, method = "maximum", umi_fraction_threshold = 1e-12,
                            min_grna_n_umis_threshold = 5L, print_progress = FALSE)
-    object <- run_qc(object, additional_cells_to_remove = which(maximum < 5L))
+    qc_args <- list(additional_cells_to_remove = which(maximum < 5L))
+    if (identical(stop_before, "qc")) {
+        pairs$pass_qc <- TRUE
+        return(list(object = object, inputs = inputs, retained = expected_cells, qc_args = qc_args,
+                    discovery = pairs))
+    }
+    object <- do.call(run_qc, c(list(object), qc_args))
     stopifnot(identical(object@cells_in_use, expected_cells),
               identical(object@grna_assignments$all_nt_idxs, expected_nt))
     for (target in unique(pairs$grna_target)) {
@@ -139,11 +152,11 @@ prepare_replogle <- function(case) {
     list(object = object, inputs = inputs, expected = list(discovery = pairs))
 }
 
-prepare_case <- function(case) {
+prepare_case <- function(case, stop_before = NULL) {
     root <- Sys.getenv("SCEPTRE_BENCH_DATA_ROOT")
     if (!nzchar(root) || !dir.exists(root)) stop("Set SCEPTRE_BENCH_DATA_ROOT to the staged project root")
     switch(case$prepare$dataset,
-           gasperini = prepare_gasperini(case),
-           replogle = prepare_replogle(case),
+           gasperini = prepare_gasperini(case, stop_before),
+           replogle = prepare_replogle(case, stop_before),
            stop("No preparation adapter for ", case$prepare$dataset))
 }

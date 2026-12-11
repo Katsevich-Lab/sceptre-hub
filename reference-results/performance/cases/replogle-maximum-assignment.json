@@ -1,0 +1,15 @@
+{
+  "case": "replogle-maximum-assignment",
+  "operation": "assignment",
+  "prepare_from": "replogle-selected-rna-permutation",
+  "seed": 271828,
+  "timeout_seconds": 2700,
+  "require_bound_cpu": true,
+  "assignment": {
+    "method": "maximum",
+    "parameters": {
+      "umi_fraction_threshold": 1e-12,
+      "min_grna_n_umis_threshold": 5
+    }
+  }
+}

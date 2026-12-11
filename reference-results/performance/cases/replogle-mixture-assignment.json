@@ -1,0 +1,15 @@
+{
+  "case": "replogle-mixture-assignment",
+  "operation": "assignment",
+  "prepare_from": "replogle-selected-rna-permutation",
+  "seed": 271828,
+  "timeout_seconds": 2700,
+  "require_bound_cpu": true,
+  "assignment": {
+    "method": "mixture",
+    "parameters": {
+      "formula_object": "~log1p(response_n_umis) + log1p(grna_n_umis) + response_p_mito + batch",
+      "n_em_rep": 5
+    }
+  }
+}
