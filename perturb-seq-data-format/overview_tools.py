@@ -153,7 +153,7 @@ def screen_tree() -> str:
                      "one row per guide" if grna else "one row per feature", features, 2),
             ], 1))
         shared = ad.io.read_elem(f["obs"])
-        children.append(leaf("obs", "Cell information shared across modalities", "one row per cell",
+        children.append(leaf("obs", "Cell information shared across modalities", "Required",
                              indexed_table(shared, CELL_ID, {"batch": "Experimental batch for the cell."}), 1))
         children.append(leaf("uns", "Properties of the dataset", "Required", metadata_preview(f), 1))
     return as_tree(branch("<dataset-name>.h5mu", screen_spec["descriptions"]["file"], "MuData", children, 0))
