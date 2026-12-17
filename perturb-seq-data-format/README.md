@@ -10,10 +10,11 @@ gRNAs, the same file for R and Python. It is a set of names and rules on top
 of MuData, meant for any software that handles Perturb-seq data. Nothing in it
 is specific to one analysis tool.
 
-**Start with [the overview](https://katsevich-lab.github.io/sceptre-hub/file-formats/perturb-seq-data-format/overview.html).**
-It gives the principles and the main choices with their reasons, shows what
-a data file holds, how it is read and written, and how the format is checked.
-Its source is `overview.qmd`.
+**Start with [the overview](https://katsevich-lab.github.io/sceptre-hub/file-formats/index.html#data).**
+It shows the data file and analysis folder together. Separate pages cover
+[reading and writing](https://katsevich-lab.github.io/sceptre-hub/file-formats/reading-and-writing.html#data)
+and [validation](https://katsevich-lab.github.io/sceptre-hub/file-formats/validation.html#data).
+This format’s sections come from `overview.qmd`.
 
 Behind it are two reference documents: `SPEC.md` (the rules, numbered) and
 `RATIONALE.md` (the full reasons and evidence, under the same numbers).
@@ -31,5 +32,4 @@ verify/run.sh     # the verification suite; SCEPTRE_FORMAT_PYTHON picks the Pyth
 It uses standard libraries only and the committed files in `example/` and
 `conformance/` as they are. It needs, in R: `MuData`, `rhdf5`, `HDF5Array`, `SingleCellExperiment`, `MultiAssayExperiment`, `Matrix`, `jsonlite` (and for the overview page
 `reticulate` and quarto). In Python: `mudata`, `anndata`, `h5py`,
-`pandas`, `scipy`, `scanpy`. The suite passes on macOS, Linux and
-Windows.
+`pandas`, `scipy`, `scanpy`. The GitHub workflow runs the suite on macOS, Linux and Windows.

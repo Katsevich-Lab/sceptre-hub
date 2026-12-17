@@ -21,17 +21,14 @@ out <- "verify/out/sceptre"
 unlink(out, recursive = TRUE)
 write_examples(objects, out)
 
-# Slots sceptre computes again from the data, which the format does not store.
-NOT_STORED <- c("M_matrix", "n_nonzero_tot_vector")
 # A set of cells, held in no particular order.
 UNORDERED <- "cells_w_zero_or_twoplus_grnas"
 # Numbers are compared to a relative tolerance: a result computed on another
 # machine may differ in its last bits.
 close_enough <- function(a, b) isTRUE(all.equal(a, b, check.attributes = FALSE, tolerance = 1e-8))
 same_files <- function(a, b) {
-    # a part of the fit cache has a name of its writer's choosing; each example has one part
     files <- lapply(list(a, b), function(folder) sort(list.files(folder, recursive = TRUE)))
-    if (!identical(sub("part-[0-9a-f]+", "part", files[[1]]), sub("part-[0-9a-f]+", "part", files[[2]]))) return("the folders hold different files")
+    if (!identical(files[[1]], files[[2]])) return("the folders hold different files")
     for (i in seq_along(files[[1]])) {
         paths <- c(file.path(a, files[[1]][i]), file.path(b, files[[2]][i]))
         same <- if (grepl("\\.parquet$", paths[1])) {
@@ -82,7 +79,10 @@ for (dataset in names(objects)) for (name in names(objects[[dataset]])) {
         check(paste0(label, ": ", part, " equal to the committed example"), verdict, as.character(verdict))
     }
     back <- suppressWarnings(suppressMessages(read_sceptre_object(screen_of(dataset), directory)))
-    for (slot in setdiff(methods::slotNames(object), NOT_STORED)) {
+    check(paste0(label, ": saved stage folders match the rebuilt object's stages"),
+        identical(fmt_stages_run(directory), called(back)) && identical(called(back), called(object)))
+    check(paste0(label, ": power never writes a record"), !file.exists(stage_file(directory, "run_power_check")))
+    for (slot in methods::slotNames(object)) {
         held <- slot_of(object, slot)
         rebuilt <- slot_of(back, slot)
         if (slot %in% UNORDERED) { held <- sort(held); rebuilt <- sort(rebuilt) }
@@ -98,5 +98,58 @@ for (dataset in names(objects)) for (name in names(objects[[dataset]])) {
         check(paste0(label, ": ", stage, " results, run again from the recorded settings"), close_enough(rows_sorted(first), rows_sorted(second)))
     }
 }
+# A13.5. Recompute each test independently on the same inputs, with and
+# without response fits. NT power and discovery must never need this cache.
+for (dataset in names(objects)) {
+    name <- if (dataset == "highmoi") "left_sided" else "default"
+    directory <- file.path(out, dataset, "analyses", name)
+    warm <- suppressWarnings(suppressMessages(read_sceptre_object(screen_of(dataset), directory)))
+    cold <- warm
+    cold@response_precomputations <- list()
+    for (stage in names(result_slot)) {
+        run <- get(stage)
+        test <- function(object) {
+            result <- suppressMessages(run(object, parallel = FALSE, print_progress = FALSE))
+            rows_sorted(as.data.frame(slot_of(result, result_slot[[stage]])))
+        }
+        check(paste(dataset, stage, "agrees with and without cached fits"), close_enough(test(warm), test(cold)))
+    }
+}
+
+# The low-MOI example has overlapping removal reasons. Preserve the package's
+# order even when another writer sorts the JSON keys differently.
+screen <- screen_of("lowmoi")
+source_folder <- file.path(out, "lowmoi", "analyses", "default")
+scratch <- tempfile()
+dir.create(scratch)
+file.copy(source_folder, scratch, recursive = TRUE)
+folder <- file.path(scratch, "default")
+path <- stage_file(folder, "run_qc")
+record <- read_json(path)
+record$cells_removed <- rev(record$cells_removed)
+write_json(record, path, validate_record = TRUE)
+back <- suppressMessages(read_sceptre_object(screen, folder))
+check("all six removal counts retain their names, order and values",
+    identical(slot_of(back, "cell_removal_metrics"), slot_of(objects$lowmoi$default, "cell_removal_metrics")))
+
+check("retained cells come from in_use",
+    identical(slot_of(back, "cells_in_use"), slot_of(objects$lowmoi$default, "cells_in_use")))
+
+# Membership cannot recover overlapping QC reasons in either direction.
+record$cells_removed <- NULL
+write_json(record, path)
+refused <- tryCatch({
+    read_sceptre_object(screen, folder)
+    FALSE
+}, error = function(e) grepl("cells_removed", conditionMessage(e)))
+check("a saved QC stage requires removal counts", refused)
+back@cell_removal_metrics <- integer()
+rewritten <- file.path(scratch, "rewritten")
+refused <- tryCatch({
+    write_sceptre_object(back, screen, rewritten)
+    FALSE
+}, error = function(e) grepl("cell_removal_metrics", conditionMessage(e)))
+check("an object missing removal metrics cannot be saved as QC", refused && !dir.exists(rewritten))
+
 cat("sceptre suite: ", n_checks - failures, " of ", n_checks, " checks pass\n", sep = "")
 if (failures > 0L) quit(status = 1L)

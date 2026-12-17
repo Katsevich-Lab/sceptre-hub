@@ -1,0 +1,8 @@
+{
+  "settings": {
+    "calibration_group_size": 2,
+    "n_calibration_pairs": 1343,
+    "B3": 0
+  },
+  "significance_threshold": null
+}

@@ -3,7 +3,7 @@
 #
 # SPEC.md states the rules and RATIONALE.md the reasons. Section numbers below
 # (A1, A10, ...) refer to both. The tables of an analysis, the stages and the
-# shape of the JSON records are read from spec/ (tables.json and three JSON
+# shape of the JSON records are read from spec/ (tables.json and two JSON
 # Schemas), which the Python code reads too.
 #
 # This builds on the Perturb-seq data file format, whose code format/setup.R
@@ -32,7 +32,7 @@ STAGE_FUNCTIONS <- setNames(STAGES, STAGES)
 
 ROW_GROUP_ROWS <- as.integer(TABLE_SPEC$max_rows_per_row_group)
 
-# The fit-cache hash of an ordered list of in-use cell IDs (A13.1).
+# Digest ordered cell IDs for the derived-value checks.
 sha256_ids <- function(ids) unname(tools::sha256sum(bytes = charToRaw(paste(enc2utf8(ids), collapse = "\n"))))
 
 # Each guide's vector contains one-based positions in the complete cell axis.
@@ -154,11 +154,15 @@ atomically <- function(path, write) {
     invisible(path)
 }
 
-write_json <- function(value, path) {
-    atomically(path, function(temporary) {
-        # 17 significant digits: a double read back is the double written
-        writeLines(jsonlite::toJSON(value, auto_unbox = TRUE, digits = I(17), pretty = TRUE, null = "null", na = "null"), temporary)
-    })
+json_text <- function(value) {
+    # 17 significant digits: a double read back is the double written
+    jsonlite::toJSON(value, auto_unbox = TRUE, digits = I(17), pretty = TRUE, null = "null", na = "null")
+}
+
+write_json <- function(value, path, validate_record = FALSE) {
+    text <- json_text(value)
+    if (validate_record) check_record(path, text)
+    atomically(path, function(temporary) writeLines(text, temporary))
 }
 
 read_json <- function(path) {
@@ -232,41 +236,17 @@ TABLES <- stats::setNames(lapply(TABLE_SPEC$tables, function(definition) {
 # a key column that is not required is part of the key when it is present
 table_key <- function(name, table) intersect(TABLES[[name]]$key, names(table))
 
-# What an analysis records about its data file (A1).
-screen_link <- function(sce, file = NULL, directory = NULL) {
-    link <- list(id = S4Vectors::metadata(sce)$dataset_id)
-    # for people: which dataset this is; not part of the identity a reader checks
-    link$title <- S4Vectors::metadata(sce)$title
-    # a hint only, and only when the data file is near the analysis (A1.4)
-    if (!is.null(file)) link$path <- nearby_path(file, directory)
-    link
-}
-
-# The data file's path relative to an analysis folder, if the file is in the
-# folder's parent or grandparent (the `analyses/<name>/` convention) or below
-# one of them; otherwise nothing. A far-away file would give a long chain of
-# `..` that names directories and helps nobody.
-nearby_path <- function(file, directory) {
-    path <- relative_path(file, directory)
-    if (sum(strsplit(path, "/", fixed = TRUE)[[1]] == "..") > 2L) NULL else path
-}
-
-relative_path <- function(file, directory) {
-    file <- strsplit(normalizePath(file, mustWork = FALSE), "/", fixed = TRUE)[[1]]
-    from <- strsplit(normalizePath(directory, mustWork = FALSE), "/", fixed = TRUE)[[1]]
-    shared <- sum(cumprod(utils::head(file, min(length(file), length(from))) == utils::head(from, min(length(file), length(from)))))
-    paste(c(rep("..", length(from) - shared), file[-seq_len(shared)]), collapse = "/")
-}
-
 # ---------------------------------------------------------------- the analysis folder
 
-# Start an analysis folder: which data file it analyses and which of its
-# modalities is the response (A1).
-fmt_init_analysis <- function(directory, link, response_modality) {
+# Create analysis.json once (A1). Packages supply their own name and version.
+fmt_init_analysis <- function(directory, dataset_id, response_modality,
+                              software = "sceptre_analysis.R", software_version = "prototype") {
     if (length(list.files(directory)) > 0L) fmt_stop(directory, " is not empty.")
     write_json(
-        list(format = ANALYSIS_FORMAT_VERSION, response_modality = response_modality, screen = link),
-        file.path(directory, "analysis.json")
+        list(analysis_format = ANALYSIS_FORMAT_VERSION, software = software,
+             software_version = software_version,
+             response_modality = response_modality, dataset_id = dataset_id),
+        file.path(directory, "analysis.json"), validate_record = TRUE
     )
     invisible(directory)
 }
@@ -278,23 +258,42 @@ fmt_response_modality <- function(directory) {
     name
 }
 
-# An analysis folder has one folder per stage: the stage's record and its
-# tables (A2). A table's name is its path without `.parquet`: "run_qc/cells".
 stage_file <- function(directory, stage) file.path(directory, stage, "record.json")
 
-fmt_stages_run <- function(directory) STAGES[file.exists(stage_file(directory, STAGES))]
+# List saved stage directories. Their contents are checked separately.
+fmt_stages_run <- function(directory) STAGES[dir.exists(file.path(directory, STAGES))]
+
+missing_stages <- function(stage, present) {
+    setdiff(names(STAGE_RANK)[STAGE_RANK < STAGE_RANK[[stage]]], present)
+}
+
+stage_record_problems <- function(directory, stage) {
+    path <- stage_file(directory, stage)
+    if (stage == "run_power_check") {
+        if (file.exists(path)) return("Power has no record.")
+        return(character())
+    }
+    if (!file.exists(path) || dir.exists(path)) return("Required record is missing.")
+    record_problems(path)
+}
 
 table_path <- function(directory, name) file.path(directory, paste0(name, ".parquet"))
 
-# Write one stage into its folder: its outputs first, then its completion record (A2, A5). `record` holds settings, and optionally summaries.
-fmt_write_stage <- function(directory, stage, record, tables = list(), provenance = NULL) {
+# Save one stage. Supply only tables for power and a record for every other stage.
+fmt_write_stage <- function(directory, stage, record = NULL, tables = list()) {
     if (!file.exists(file.path(directory, "analysis.json"))) fmt_stop(directory, " is not an analysis folder.")
-    earlier <- names(STAGE_RANK)[STAGE_RANK < STAGE_RANK[[stage]]]
-    missing <- setdiff(earlier, fmt_stages_run(directory))
+    missing <- missing_stages(stage, fmt_stages_run(directory))
     if (length(missing) > 0L) fmt_stop("Stage '", stage, "' needs the stage(s) ", paste(missing, collapse = ", "), " first.")
-    if (file.exists(stage_file(directory, stage))) fmt_stop("Stage '", stage, "' is already written; clear it first.")
-    # a folder without a record is a stage that did not finish: nothing of it is kept (A4.1)
-    unlink(file.path(directory, stage), recursive = TRUE)
+    if (file.exists(file.path(directory, stage))) fmt_stop("Stage '", stage, "' already exists; clear it first.")
+    if (stage == "run_power_check" && !is.null(record)) fmt_stop("Power has no record.")
+    if (stage != "run_power_check" && is.null(record)) fmt_stop("Stage '", stage, "' requires a record.")
+    # Validate before touching an existing cache or creating the stage folder.
+    if (!is.null(record)) {
+        path <- stage_file(directory, stage)
+        text <- json_text(record)
+        check_record(path, text)
+    }
+    if (STAGE_RANK[[stage]] <= STAGE_RANK[["run_qc"]]) remove_output(table_path(directory, FITS))
     if (stage == "assign_grnas") {
         calls <- tables[["assign_grnas/assignments"]]
         atomically(file.path(directory, stage, "assignments.h5ad"), function(tmp) write_calls(tmp, calls))
@@ -306,138 +305,100 @@ fmt_write_stage <- function(directory, stage, record, tables = list(), provenanc
         if (is.null(TABLES[[name]]) || !identical(TABLES[[name]]$stage, stage)) fmt_stop("Stage '", stage, "' does not write the table ", name, ".")
         write_table(tables[[name]], table_path(directory, name), table_key(name, tables[[name]]), name = name)
     }
-    if (is.null(provenance)) provenance <- list(package = "sceptre_analysis.R", version = "prototype", language = "R")
-    if (is.null(provenance$written_at)) provenance$written_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
-    write_json(c(list(stage = stage), record, list(provenance = provenance)), stage_file(directory, stage))
+    if (!is.null(record)) atomically(path, function(tmp) writeLines(text, tmp))
     invisible(directory)
 }
 
-# Remove a stage and every later stage: their folders, records first (A4). The
-# fit cache goes too when the QC stage or an earlier one is cleared, and stays
-# when only a testing stage is (A13).
+# Stop before changing inputs if an old output cannot be removed.
+remove_output <- function(path) {
+    link <- Sys.readlink(path)
+    if (!is.na(link) && nzchar(link)) fmt_stop("Refusing to clear a linked output: ", path)
+    if (unlink(path, recursive = TRUE, expand = FALSE) != 0L || file.exists(path)) fmt_stop("Could not clear ", path)
+}
+
+# Discard dependent outputs first. Testing reruns keep the response fits.
 fmt_clear_stage <- function(directory, stage) {
-    cleared <- names(STAGE_RANK)[STAGE_RANK > STAGE_RANK[[stage]] | names(STAGE_RANK) == stage]
-    for (later in cleared) {
-        # the record goes first: a stage without a record has not run
-        unlink(stage_file(directory, later))
-        unlink(file.path(directory, later), recursive = TRUE)
-    }
-    if (TABLE_SPEC$fits$cleared_with %in% cleared) unlink(file.path(directory, FITS), recursive = TRUE)
+    rank <- STAGE_RANK[[stage]]
+    if (rank <= STAGE_RANK[["run_qc"]]) remove_output(table_path(directory, FITS))
+    cleared <- STAGES[STAGE_RANK > rank | STAGES == stage]
+    for (later in rev(cleared)) remove_output(file.path(directory, later))
     invisible(directory)
 }
 
-# ---- the fit cache (A13): fits/response/, a folder of part files and nothing
-# else, outside the stages. It is no stage's output and is listed in no record.
-# Each writer adds a part of its own, and each part says how its fits were made,
-# in the Parquet file's own key-value metadata. No file is shared between
-# writers, so there is nothing to keep in step: a part made for other cells,
-# another formula or another method is simply not used.
-FITS <- TABLE_SPEC$fits$folder
+# A13. One optional response table for the current analysis.
+FITS <- TABLE_SPEC$fits$table
 
-FIT_KEY <- TABLE_SPEC$fits$identity_key
-
-# A formula is the same formula however it is spaced (A13.5).
-formula_key <- function(text) gsub("[[:space:]]", "", as.character(text))
-
-identity_value <- function(identity, name) {
-    value <- as.character(identity[[name]])
-    if (identical(name, "formula")) formula_key(value) else value
-}
-
-# Identities are compared as parsed values, never as text.
-same_identity <- function(a, b) {
-    all(vapply(union(names(a), names(b)), function(name) identical(identity_value(a, name), identity_value(b, name)), logical(1)))
-}
-
-# The identity a part carries, as the text stored, or NULL.
-fit_identity_text <- function(file) {
-    stored <- nanoparquet::read_parquet_metadata(file)$file_meta_data$key_value_metadata[[1]]
-    value <- stored$value[stored$key == FIT_KEY]
-    if (length(value) == 1L && !is.na(value)) value else NULL
-}
-
-# Every part of the cache with the identity it carries. The identity is NULL
-# where a part has none or it is not a JSON object; a reader ignores such a
-# part (A13.5).
-fit_parts <- function(directory) {
-    folder <- file.path(directory, FITS)
-    files <- if (dir.exists(folder)) table_files(folder) else character()
-    lapply(files, function(file) {
-        text <- fit_identity_text(file)
-        identity <- if (is.null(text)) NULL else tryCatch(jsonlite::fromJSON(text, simplifyVector = TRUE, simplifyDataFrame = FALSE), error = function(e) NULL)
-        list(file = file, identity = if (is.list(identity) && !is.null(names(identity))) identity else NULL)
-    })
-}
-
-qc_cell_hash <- function(screen_cells, qc) {
-    in_use <- qc$cell_id[which(qc$in_use)]
-    sha256_ids(screen_cells[screen_cells %in% in_use])
-}
-
-# What the folder alone says of the identity its fits must have: everything but
-# the cells in use, whose hash needs the data file's order of cells.
-analysis_fit_fields <- function(directory) {
-    if (!all(c("set_analysis_parameters", "run_qc") %in% fmt_stages_run(directory))) return(NULL)
+# With NT controls only calibration uses a response-only model.
+can_use_fits <- function(directory, stage) {
+    if (!all(STAGES[1:3] %in% fmt_stages_run(directory))) fmt_stop("Response fits require the parameters, assignment and QC stages.")
+    if (is.null(stage)) return(TRUE)  # inspecting or copying the cache
+    if (!(stage %in% STAGES[4:6])) fmt_stop("Not a testing stage: ", stage)
     settings <- read_json(stage_file(directory, "set_analysis_parameters"))$settings
-    list(
-        screen_id = read_json(file.path(directory, "analysis.json"))$screen$id, formula = settings$formula,
-        control_group = settings$control_group
-    )
+    stage == "run_calibration_check" || settings$control_group == "complement"
 }
 
-identity_matches <- function(identity, fields) {
-    !is.null(identity) && all(vapply(names(fields), function(name) identical(identity_value(identity, name), identity_value(fields, name)), logical(1)))
-}
-
-# Add a part holding `table`, with the identity of its fits inside it.
-fmt_write_fits <- function(directory, table, identity) {
-    missing <- setdiff(c("set_analysis_parameters", "run_qc"), fmt_stages_run(directory))
-    if (length(missing) > 0L) fmt_stop("Fits can be saved once the parameters and qc stages are written.")
-    part <- file.path(directory, FITS, paste0("part-", substr(new_id(), 1L, 12L), ".parquet"))
-    text <- as.character(jsonlite::toJSON(identity[sort(names(identity))], auto_unbox = TRUE))
-    write_table(table, part, table_key(FITS, table), stats::setNames(text, FIT_KEY))
-    invisible(part)
-}
-
-# Replace the parts that carry one identity by a single part holding their fits
-# (A13.4). For a writer that knows no job is still adding to the cache. Returns
-# the parts written.
-fmt_merge_fits <- function(directory) {
-    parts <- Filter(function(part) !is.null(part$identity), fit_parts(directory))
-    texts <- vapply(parts, function(part) as.character(jsonlite::toJSON(part$identity[sort(names(part$identity))], auto_unbox = TRUE)), character(1))
-    written <- character()
-    for (text in unique(texts)) {
-        files <- vapply(parts[texts == text], function(part) part$file, character(1))
-        if (length(files) > 1L) {
-            table <- read_table(files, TABLES[[FITS]]$columns)
-            table <- table[!duplicated(table$response_id), , drop = FALSE]
-            written <- c(written, fmt_write_fits(directory, table, parts[[which(texts == text)[1]]]$identity))
-            unlink(files)
+# Save current response fits. Parallel workers use partitioned = TRUE from the start.
+# A serial append moves a single existing file into the new directory unchanged.
+fmt_write_fits <- function(directory, table, stage = NULL, partitioned = FALSE) {
+    if (!can_use_fits(directory, stage)) fmt_stop("Group-specific fits cannot be saved in the response cache.")
+    path <- table_path(directory, FITS)
+    part <- paste0("part-", new_id(), ".parquet")
+    if (partitioned) {
+        dir.create(path, recursive = TRUE, showWarnings = FALSE)
+        if (!dir.exists(path)) fmt_stop("Parallel writers need a cache directory: ", path)
+    }
+    if (file.exists(path) && !dir.exists(path)) {
+        # Only a serial writer can change the layout. Preserve the original on failure.
+        staging <- tempfile(".fits-", tmpdir = dirname(path))
+        if (!dir.create(staging)) fmt_stop("Cannot prepare the cache directory.")
+        original <- file.path(staging, "original.parquet")
+        on.exit(if (dir.exists(staging) && !file.exists(original)) unlink(staging, recursive = TRUE))
+        write_table(table, file.path(staging, part), table_key(FITS, table))
+        if (!file.rename(path, original)) fmt_stop("Cannot move ", path)
+        if (!file.rename(staging, path)) {
+            if (!file.rename(original, path)) fmt_stop("Original fits remain at ", original)
+            fmt_stop("Cannot publish ", path)
         }
+        return(invisible(file.path(path, part)))
     }
-    invisible(written)
+    target <- if (dir.exists(path)) file.path(path, part) else path
+    write_table(table, target, table_key(FITS, table))
+    invisible(target)
 }
 
-# The cached fits made as `identity` says, and that identity, or NULL if no
-# part has it. Parts with another identity, or with none, are ignored. Two parts
-# may hold the same response; a reader takes either.
-# Without `identity`, the parts made for this analysis's own parameters are
-# returned. If those were made for more than one set of cells (parts left by an
-# earlier QC), the folder alone cannot say which set is current, and NULL is
-# returned: give the identity.
-fmt_read_fits <- function(directory, identity = NULL) {
-    parts <- fit_parts(directory)
-    if (is.null(identity)) {
-        fields <- analysis_fit_fields(directory)
-        if (is.null(fields)) return(NULL)
-        found <- Filter(function(part) identity_matches(part$identity, fields), parts)
-        if (length(found) == 0L || !all(vapply(found, function(part) same_identity(part$identity, found[[1]]$identity), logical(1)))) return(NULL)
-        identity <- found[[1]]$identity
+# Equivalent results from different workers may differ by rounding.
+conflicting_fits <- function(table) {
+    duplicate <- which(duplicated(table$response_id))
+    first <- match(table$response_id[duplicate], table$response_id)
+    for (j in seq_along(duplicate)) {
+        i <- duplicate[j]
+        a <- c(table$coefficients[[i]], table$theta[i])
+        b <- c(table$coefficients[[first[j]]], table$theta[first[j]])
+        if (length(a) != length(b) || !identical(is.na(a), is.na(b)) ||
+            any(abs(a - b) > 1e-8 + 1e-8 * abs(b), na.rm = TRUE)) return(TRUE)
     }
-    files <- unlist(lapply(parts, function(part) if (!is.null(part$identity) && same_identity(part$identity, identity)) part$file))
-    if (length(files) == 0L) return(NULL)
-    table <- read_table(files, TABLES[[FITS]]$columns)
-    list(identity = identity, table = table[!duplicated(table$response_id), , drop = FALSE])
+    FALSE
+}
+
+# Read the cache, or return NULL if absent or inapplicable to the requested test.
+fmt_read_fits <- function(directory, stage = NULL) {
+    path <- table_path(directory, FITS)
+    if (!file.exists(path) || !can_use_fits(directory, stage)) return(NULL)
+    if (!length(table_files(path))) fmt_stop(path, " contains no Parquet files.")
+    table <- read_table(path, TABLES[[FITS]]$columns)
+    if (conflicting_fits(table)) fmt_stop("Conflicting fits for the same response.")
+    table[!duplicated(table$response_id), , drop = FALSE]
+}
+
+# Compact a partitioned cache while no workers are writing.
+fmt_merge_fits <- function(directory) {
+    path <- table_path(directory, FITS)
+    if (!dir.exists(path)) return(invisible(character()))
+    files <- table_files(path)
+    if (length(files) < 2L) return(invisible(character()))
+    written <- fmt_write_fits(directory, fmt_read_fits(directory), partitioned = TRUE)
+    for (file in files) remove_output(file)
+    invisible(written)
 }
 
 incomplete_pair_tables <- function(contents, screen, strategy) {
@@ -466,18 +427,21 @@ incomplete_pair_tables <- function(contents, screen, strategy) {
     missing
 }
 
-# Read an analysis folder: its link, the record of each stage that ran, their
-# tables (named as in TABLES), and the fit cache if there is one.
+# Return analysis metadata, stages, tables and cached fits. The names of stages
+# identify the saved stages. Values are their records, or NULL for power.
 fmt_read_analysis <- function(directory, screen_file = NULL) {
-    analysis <- read_json(file.path(directory, "analysis.json"))
-    check_format(analysis$format, directory, ANALYSIS_FORMAT_VERSION)
-    if (!is.character(analysis$screen$id) || length(analysis$screen$id) != 1L || !nzchar(analysis$screen$id)) fmt_stop("The analysis requires a nonempty screen.id.")
-    stages <- lapply(stats::setNames(nm = fmt_stages_run(directory)), function(stage) read_json(stage_file(directory, stage)))
+    analysis <- read_record(file.path(directory, "analysis.json"))
+    check_format(analysis$analysis_format, directory, ANALYSIS_FORMAT_VERSION)
+    present <- fmt_stages_run(directory)
+    stages <- lapply(stats::setNames(nm = present), function(stage) {
+        missing <- missing_stages(stage, present)
+        if (length(missing)) fmt_stop("Stage '", stage, "' needs the stage(s) ", paste(missing, collapse = ", "), " first.")
+        faults <- stage_record_problems(directory, stage)
+        if (length(faults)) fmt_stop(stage, "/record.json: ", faults[1])
+        if (stage != "run_power_check") read_json(stage_file(directory, stage))
+    })
     tables <- list()
     for (stage in names(stages)) {
-        record <- stages[[stage]]
-        # The record must belong to this stage (A2.1).
-        if (!identical(record$stage, stage)) fmt_stop(stage, "/record.json says it is the record of the stage '", record$stage, "'.")
         if (stage == "assign_grnas") tables[["assign_grnas/assignments"]] <- read_calls(file.path(directory, stage, "assignments.h5ad"))
         for (name in names(TABLES)) {
             definition <- TABLES[[name]]
@@ -488,10 +452,10 @@ fmt_read_analysis <- function(directory, screen_file = NULL) {
             } else if (isTRUE(definition$required) || file.exists(path)) fmt_stop("Missing required table ", name, ".parquet.")
         }
     }
-    fit_id <- NULL
     if (!is.null(screen_file)) {
         screen <- screen_identity(screen_file, analysis$response_modality)
-        if (is.null(screen$responses) || !identical(screen$id, analysis$screen$id)) fmt_stop("The selected screen does not match the analysis.")
+        check_format(screen$data_format, "The data file")
+        if (is.null(screen$responses) || !identical(screen$id, analysis$dataset_id)) fmt_stop("The selected screen does not match the analysis.")
         missing <- incomplete_pair_tables(tables, screen, stages$set_analysis_parameters$settings$grna_integration_strategy)
         if (length(missing)) fmt_stop("Incomplete pair table ", missing[1])
         for (name in intersect(c("run_qc/cells", COVARIATES), names(tables))) {
@@ -499,26 +463,13 @@ fmt_read_analysis <- function(directory, screen_file = NULL) {
         }
         calls <- tables[["assign_grnas/assignments"]]
         if (!is.null(calls) && (!identical(calls$cells, screen$cells) || !identical(names(calls$by_guide), screen$grnas))) fmt_stop("Assignment axes differ from the selected screen.")
-        qc <- tables[["run_qc/cells"]]
-        if (!is.null(qc) && dir.exists(file.path(directory, FITS))) {
-            fit_id <- analysis_fit_fields(directory)
-            if (!is.null(fit_id)) fit_id$cells_in_use_sha256 <- qc_cell_hash(screen$cells, qc)
-        }
     }
-    fits <- fmt_read_fits(directory, fit_id)
-    tables[[FITS]] <- fits$table
+    tables[[FITS]] <- fmt_read_fits(directory)
     list(
-        format = analysis$format, response_modality = analysis$response_modality,
-        screen = analysis$screen, stages = stages, tables = tables, fits_identity = fits$identity
+        analysis_format = analysis$analysis_format, software = analysis$software,
+        software_version = analysis$software_version, response_modality = analysis$response_modality,
+        dataset_id = analysis$dataset_id, stages = stages, tables = tables
     )
-}
-
-# Refuse a data file other than the one the analysis was run on (A1).
-check_link <- function(recorded, sce, what) {
-    if (!identical(recorded$id, S4Vectors::metadata(sce)$dataset_id)) {
-        named <- if (is.null(recorded$title)) "" else paste0(", the dataset '", recorded$title, "'")
-        fmt_stop("The analysis ", what, " was run on another data file", named, " (its dataset ID differs).")
-    }
 }
 
 # ---------------------------------------------------------------- derivations
@@ -731,8 +682,12 @@ same_table <- function(a, b) identical(rows_sorted(a), rows_sorted(b))
 screen_identity <- function(file, response_modality) {
     read <- function(path) as.character(as.vector(rhdf5::h5read(file, path)))
     index <- function(table) read(paste0(table, "/", as.vector(rhdf5::h5readAttributes(file, table)[["_index"]])))
-    modalities <- subset(rhdf5::h5ls(file, recursive = 2L), group == "/mod")$name
-    out <- list(modalities = modalities, id = read("uns/dataset_id"), cells = index("mod/grna/obs"), grnas = index("mod/grna/var"))
+    entries <- rhdf5::h5ls(file, recursive = 2L)
+    modalities <- subset(entries, group == "/mod")$name
+    metadata <- subset(entries, group == "/uns")$name
+    out <- list(modalities = modalities, data_format = if ("data_format" %in% metadata) read("uns/data_format"),
+                id = if ("dataset_id" %in% metadata) read("uns/dataset_id"),
+                cells = index("mod/grna/obs"), grnas = index("mod/grna/var"))
     target <- "mod/grna/var/grna_target"
     out$targets <- if (identical(as.vector(rhdf5::h5readAttributes(file, target)[["encoding-type"]]), "categorical")) {
         read(paste0(target, "/categories"))[as.integer(rhdf5::h5read(file, paste0(target, "/codes"))) + 1L]
@@ -751,19 +706,39 @@ screen_identity <- function(file, response_modality) {
 
 json_validator <- local({
     cache <- list()
-    function(name) {
-        if (is.null(cache[[name]])) cache[[name]] <<- jsonvalidate::json_validator(file.path(ANALYSIS_SPEC_DIR, name), engine = "ajv")
-        cache[[name]]
+    function(name, stage = NULL) {
+        reference <- if (!is.null(stage)) paste0("#/definitions/", stage)
+        key <- paste0(name, reference)
+        if (is.null(cache[[key]])) {
+            # Pass schema text so AJV resolves the fragment within this document.
+            schema <- paste(readLines(file.path(ANALYSIS_SPEC_DIR, name)), collapse = "\n")
+            cache[[key]] <<- jsonvalidate::json_validator(schema, engine = "ajv", reference = reference)
+        }
+        cache[[key]]
     }
 })
 
-# Problems a JSON file has against a schema, as text; character() when it conforms.
-schema_problems <- function(path, schema) schema_problems_text(paste(readLines(path, warn = FALSE), collapse = "\n"), schema)
+# Select the stage schema by folder, independently of the record contents.
+record_problems <- function(path, text = paste(readLines(path, warn = FALSE), collapse = "\n")) {
+    if (basename(path) == "analysis.json") return(schema_problems_text(text, "analysis.schema.json"))
+    schema_problems_text(text, "stage.schema.json", basename(dirname(path)))
+}
 
-schema_problems_text <- function(text, schema) {
+check_record <- function(path, text) {
+    faults <- record_problems(path, text)
+    if (length(faults)) fmt_stop(path, ": ", faults[1])
+}
+
+read_record <- function(path) {
+    text <- paste(readLines(path, warn = FALSE), collapse = "\n")
+    check_record(path, text)
+    jsonlite::fromJSON(text, simplifyVector = TRUE, simplifyDataFrame = FALSE)
+}
+
+schema_problems_text <- function(text, schema, stage = NULL) {
     parsed <- tryCatch(jsonlite::fromJSON(text, simplifyVector = FALSE), error = function(e) NULL)
     if (is.null(parsed)) return("is not valid JSON.")
-    result <- json_validator(schema)(text, verbose = TRUE, greedy = TRUE)
+    result <- json_validator(schema, stage)(text, verbose = TRUE, greedy = TRUE)
     if (isTRUE(result)) return(character())
     errors <- attr(result, "errors")
     unique(paste0(ifelse(nzchar(errors$instancePath), errors$instancePath, "/"), " ", errors$message))
@@ -785,83 +760,51 @@ validate_analysis <- function(directory, screen_file = NULL) {
         log$add("A1.1", "analysis.json", "is missing.")
         return(log$all())
     }
-    faults <- schema_problems(path, "analysis.schema.json")
-    # the form of the hint has a rule of its own
-    for (fault in faults) log$add(if (startsWith(fault, "/screen/path ")) "A1.4" else "A1.1", "analysis.json", fault)
+    faults <- record_problems(path)
+    for (fault in faults) log$add("A1.1", "analysis.json", fault)
     analysis <- if (length(faults) == 0L) read_json(path) else NULL
-    if (!is.null(analysis) && !known_major(analysis$format, ANALYSIS_FORMAT_VERSION)) log$add("A1.1", "analysis.json", "is in a format this validator does not know.")
+    if (!is.null(analysis) && !known_major(analysis$analysis_format, ANALYSIS_FORMAT_VERSION)) log$add("A1.1", "analysis.json", "is in a format this validator does not know.")
 
-    # stage records: <stage>/record.json
+    # Check prerequisites and records independently of the required stage outputs.
     present <- fmt_stages_run(directory)
     records <- list()
-    unchecked <- character()   # stages whose record cannot be trusted
     for (stage in present) {
-        where <- paste0(stage, "/record.json")
-        faults <- schema_problems(stage_file(directory, stage), "stage.schema.json")
-        for (fault in faults) log$add("A2.1", where, fault)
-        if (length(faults) > 0L) {
-            unchecked <- c(unchecked, stage)
-            next
-        }
-        record <- read_json(stage_file(directory, stage))
-        if (!identical(record$stage, stage)) {
-            log$add("A2.1", where, "says it is the record of the stage '", record$stage, "'.")
-            unchecked <- c(unchecked, stage)
-            next
-        }
-        records[[stage]] <- record
-    }
-    for (stage in present) {
-        missing <- setdiff(names(STAGE_RANK)[STAGE_RANK < STAGE_RANK[[stage]]], present)
-        if (length(missing) > 0L) log$add("A2.2", paste0(stage, "/record.json"), "The stage needs the stage(s) ", paste(missing, collapse = ", "), " first.")
+        missing <- missing_stages(stage, present)
+        if (length(missing)) log$add("A2.2", stage, "The stage needs the stage(s) ", paste(missing, collapse = ", "), " first.")
+        faults <- stage_record_problems(directory, stage)
+        for (fault in faults) log$add("A2.1", paste0(stage, "/record.json"), fault)
+        if (!length(faults) && stage != "run_power_check") records[[stage]] <- read_json(stage_file(directory, stage))
     }
 
     tables <- list()
     calls <- NULL
     call_path <- file.path(directory, "assign_grnas/assignments.h5ad")
-    if ("assign_grnas" %in% names(records)) {
+    if ("assign_grnas" %in% present) {
         calls <- tryCatch(read_calls(call_path), error = function(e) {
             rule <- if (inherits(e, "assignment_flag_error")) "A8.2" else "A8.1"
             log$add(rule, basename(call_path), conditionMessage(e))
             NULL
         })
-    } else if (file.exists(call_path) && !("assign_grnas" %in% unchecked)) log$add("A4.1", basename(call_path), "has no stage record.")
+    }
     for (name in names(TABLES)) {
         definition <- TABLES[[name]]
         stage <- definition$stage
-        if (is.null(stage) || stage %in% unchecked) next
+        if (name != FITS && !(stage %in% present)) next
         path <- table_path(directory, name)
-        if (!(stage %in% names(records))) {
-            if (file.exists(path)) log$add("A4.1", name, "has no stage record.")
-        } else if (file.exists(path) && length(table_files(path))) {
+        if (file.exists(path) && length(table_files(path))) {
             if (is.na(tryCatch(table_rows(path), error = function(e) NA))) {
                 log$add("A5.1", name, "cannot be read as Parquet.")
             } else tables[[name]] <- path
         } else if (isTRUE(definition$required) || file.exists(path)) log$add("A5.1", name, "required table is missing or has no parts.")
     }
 
-    # the fit cache: part files only, each saying how its fits were made (A13)
-    fit_identities <- list()
-    fits_folder <- file.path(directory, FITS)
-    if (dir.exists(fits_folder)) {
-        entries <- sort(list.files(fits_folder, all.files = TRUE, no.. = TRUE), method = "radix")
-        for (entry in entries) {
-            if (dir.exists(file.path(fits_folder, entry)) || !grepl("\\.parquet$", entry)) log$add("A13.1", paste0(FITS, "/", entry), "is not a part file; the fit cache holds part files only.")
+    cache <- table_path(directory, FITS)
+    if (file.exists(cache)) {
+        if (!all(STAGES[1:3] %in% present)) log$add("A13.3", cache, "Response fits require the parameters, assignment and QC stages.")
+        if (dir.exists(cache)) {
+            files <- list.files(cache, all.files = TRUE, no.. = TRUE, full.names = TRUE)
+            if (any(dir.exists(files) | !endsWith(files, ".parquet"))) log$add("A13.1", cache, "The cache directory must contain only Parquet parts.")
         }
-        for (file in table_files(fits_folder)) {
-            text <- tryCatch(list(fit_identity_text(file)), error = function(e) NULL)
-            if (is.null(text)) next   # not a Parquet file: reported with the table below
-            where <- paste0(FITS, "/", basename(file))
-            if (is.null(text[[1]])) {
-                log$add("A13.1", where, "does not say how its fits were made: its metadata has no `", FIT_KEY, "`.")
-                next
-            }
-            faults <- schema_problems_text(text[[1]], TABLE_SPEC$fits$identity_schema)
-            for (fault in faults) log$add("A13.1", where, "`", FIT_KEY, "` ", fault)
-            if (length(faults) == 0L) fit_identities[[file]] <- jsonlite::fromJSON(text[[1]], simplifyVector = TRUE, simplifyDataFrame = FALSE)
-        }
-        if (length(table_files(fits_folder)) > 0L) tables[[FITS]] <- fits_folder
-        if (!all(c("set_analysis_parameters", "run_qc") %in% present)) log$add("A13.3", FITS, "The fit cache needs the parameters and qc stages.")
     }
 
     # each table against its definition
@@ -869,7 +812,7 @@ validate_analysis <- function(directory, screen_file = NULL) {
     contents <- list()
     for (name in names(tables)) {
         definition <- TABLES[[name]]$definition
-        where <- if (identical(name, FITS)) name else paste0(name, ".parquet")
+        where <- paste0(name, ".parquet")
         parts <- lapply(table_files(tables[[name]]), function(file) {
             part <- as.data.frame(nanoparquet::read_parquet(file), stringsAsFactors = FALSE)
             class(part) <- "data.frame"
@@ -952,6 +895,7 @@ validate_analysis <- function(directory, screen_file = NULL) {
         rownames(whole) <- NULL
         key <- table_key(name, whole)
         if (across_parts && anyDuplicated(whole[key]) > 0L) log$add("A7.4", where, "Two rows have the same ", paste(key, collapse = ", "), ".")
+        if (name == FITS && conflicting_fits(whole)) log$add("A13.4", where, "Conflicting fits for the same response.")
         contents[[name]] <- whole
     }
 
@@ -970,39 +914,24 @@ validate_analysis <- function(directory, screen_file = NULL) {
             log$add("A14.6", paste0(COVARIATES, ".parquet"), "The covariate `", name, "` must be a double, or text with no missing values.")
         }
     }
-    if (!is.null(parameters)) {
-        # A part made for this analysis's parameters has one coefficient per term of its
-        # design (A13.2). A part made otherwise is allowed and unused, and is not
-        # reported: nothing depends on it, and clearing it is housekeeping (A13.3, A13.6).
-        expected <- list(
-            formula = parameters$settings$formula,
-            control_group = parameters$settings$control_group
-        )
-        if (!is.null(analysis)) expected$screen_id <- analysis$screen$id
-        width <- NULL
-        if (!is.null(screen_file) && !is.null(analysis) && length(fit_identities) && formula_in_subset(expected$formula)) {
-            frame <- model_columns(screen_file, analysis$response_modality, expected$formula, brought)
-            qc <- contents[["run_qc/cells"]]
-            if (!is.null(qc$cell_id) && is.logical(qc$in_use)) expected$cells_in_use_sha256 <- qc_cell_hash(rownames(frame), qc)
-            if (all(formula_covariates(expected$formula) %in% names(frame))) width <- ncol(design_matrix(expected$formula, frame))
-        }
-        for (file in names(fit_identities)) {
-            if (is.null(width) || !identity_matches(fit_identities[[file]], expected)) next
-            part <- as.data.frame(nanoparquet::read_parquet(file), stringsAsFactors = FALSE)
-            if (!is.null(part$coefficients) && any(lengths(part$coefficients) != width)) {
-                log$add("A13.2", FITS, "A fit does not have one coefficient per term of the design.")
-                break
-            }
+    # A13.2. Check every fit against the current design.
+    formula <- parameters$settings$formula
+    if (!is.null(screen_file) && !is.null(analysis) && !is.null(contents[[FITS]]) && !is.null(formula) && formula_in_subset(formula)) {
+        frame <- model_columns(screen_file, analysis$response_modality, formula, brought)
+        if (all(formula_covariates(formula) %in% names(frame))) {
+            width <- ncol(design_matrix(formula, frame))
+            if (any(lengths(contents[[FITS]]$coefficients) != width)) log$add("A13.2", FITS, "A fit does not have one coefficient per term of the design.")
         }
     }
 
     # against the data file
     if (!is.null(screen_file) && !is.null(analysis)) {
         screen <- screen_identity(screen_file, analysis$response_modality)
+        if (!known_major(screen$data_format)) log$add("A1.2", "uns/data_format", "The data file has a missing or unsupported format version.")
         if (is.null(screen$responses)) {
             log$add("A1.2", "analysis.json", "The data file has no modality named '", analysis$response_modality, "'.")
         } else {
-            if (!identical(analysis$screen$id, screen$id)) log$add("A1.2", "analysis.json", "`screen.id` is not that of the data file.")
+            if (!identical(analysis$dataset_id, screen$id)) log$add("A1.2", "analysis.json", "`dataset_id` is not that of the data file.")
             known <- list(cell_id = screen$cells, response_id = screen$responses)
             for (name in names(contents)) {
                 for (column in intersect(names(known), names(contents[[name]]))) {

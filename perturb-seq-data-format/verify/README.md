@@ -1,7 +1,7 @@
 # The verification suite
 
 Every check of the Perturb-seq data file format. It needs no analysis tool.
-`verify/run.sh` runs all of it and prints a summary. [The overview](../overview.qmd) says
+`verify/run.sh` runs all of it and prints a summary. [Validation](https://katsevich-lab.github.io/sceptre-hub/file-formats/validation.html#data) says
 what each check shows, and `../README.md` which libraries it needs.
 
 ## Testing another implementation
@@ -9,7 +9,9 @@ what each check shows, and `../README.md` which libraries it needs.
 **A reader or a validator.** `conformance/cases.json` lists every conformance
 file with what must be concluded about it: the rules broken, whether it
 conforms, whether a reader must still read it (D4.4), and whether a reader must
-refuse it. `verify/check_conformance.py` and `verify/check_conformance.R` run
+refuse it. When `expect_where` is present, the single finding must identify
+the specified path, such as `mod/grna/obs` for missing guide-modality cell IDs.
+`verify/check_conformance.py` and `verify/check_conformance.R` run
 the validators and the standard readers over that list; another implementation
 is tested by running it over the same list and comparing with the same
 expectations.

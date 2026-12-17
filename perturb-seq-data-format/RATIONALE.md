@@ -56,9 +56,9 @@ Nextflow pipeline.
 ## The format at a glance
 
 ```
-my_screen.h5mu                        THE DATA. Written once at import. Never modified.
+<dataset-name>.h5mu                   THE DATA. Written once at import. Never modified.
                                       Modalities: grna, plus one per thing measured (rna, ...).
-                                      Carries its own format version and a dataset id.
+                                      Identified by dataset_id. Version in data_format.
 ```
 
 The data file carries its own format version, because it is read on its own.
@@ -127,7 +127,8 @@ them, usually 16-bit (`bin/count_matrix_utils.py`); see D4.
 - **Decision.**
   - The gRNA modality is named `grna`. This name is fixed.
   - Every other modality is named for what was measured: `rna` for RNA (recommended), and, for example, `atac` or `protein`. These names are free. A name starts with a letter and uses letters, digits and underscores, so that it can prefix a column name where software sets the cell tables side by side (D5).
-  - A file has `grna` and at least one other modality. All modalities hold the same cells in the same order.
+  - A file has `grna` and at least one other modality. The shared `obs` and each modality’s `obs` keep the same cell IDs in the same order. Even without annotation columns, each table supplies the index needed to align cells.
+  - In the example, the RNA feature index holds gene IDs and the optional `gene_name` column holds GENCODE gene symbols. A different modality can reuse an ID on its own index (D9.2).
   - The file marks no modality as the one to analyse. Which modality an analysis tests is that analysis's choice, recorded with the analysis and not in the file.
   - A file may carry more modalities than any one use needs: a hashing modality, for instance. A tool that reads a file and writes it again keeps them all.
   - Every modality follows the rules for counts, cell tables and feature tables, whichever of them a piece of software uses *(Adopted)*. A file is then conforming or not on its own, and any modality can be analysed later.
@@ -148,7 +149,7 @@ them, usually 16-bit (`bin/count_matrix_utils.py`); see D4.
 - **Decision.** `X` holds raw counts as an AnnData `csc_matrix` of shape cells × features. Within a feature, cell positions are strictly increasing, with no repeats and no stored zeros.
 - **Alternatives.** Compressed by cell (`csr_matrix`, the common default); dense.
 - **Why.** One feature is one contiguous read, which is what fitting one gene needs, and testing for association goes gene by gene. Three codebases show it. Public pysceptre's disk-backed reader requires this layout *(verified, `scripts/sceptre_io.py`)*, the fork reads it directly and has to re-orient the other one *(verified, `execution/scverse_inputs.py`)*, and R's backed reader relies on it *(verified, `R/backed_counts.R`)*. IGVF's pipeline, which stores the other layout, splits its file into per-gene chunk files before fitting (below).
-- **Locks in.** The orientation. A file from another tool is usually compressed by cell and is converted once at import.
+- **Locks in.** The orientation. A file from another tool is usually compressed by cell and is converted once at import. The cost of this conversion on a large file has not been measured.
 - **IGVF.** Compressed by cell (`csr_matrix`), which is what the upstream mapping tools and scanpy produce *(verified, `bin/count_matrix_utils.py`)*. To fit a gene's model, the pipeline splits the whole file into per-gene chunk files first (`bin/chunk_mudata_sceptre.py`). Compression by feature makes that split unnecessary, so this format does not follow IGVF here.
 
 ### D4. Count type: 32-bit integers; one index type for both index arrays — *Decided (index type); otherwise Adopted*
@@ -173,7 +174,7 @@ them, usually 16-bit (`bin/count_matrix_utils.py`); see D4.
 
 ### D5. Cell covariates: shared table for cell facts, modality tables for measurements — *Decided*
 
-- **Decision.** Facts about the cell (batch, donor, anything the user supplies) are in MuData's shared cell table. Measurements of one modality (`n_umis`, `n_nonzero`, `p_mito`) are in that modality's cell table, under their plain names. A shared column is not named with a modality's name and an underscore, so that software which sets the tables side by side, each modality's columns under its name (`rna_n_umis`, `grna_n_umis`), gets distinct names. The sceptre analysis format builds a model's covariate table that way (A14 there).
+- **Decision.** Facts about the cell recorded with the experiment (batch, donor, sample) are in MuData's shared cell table. Measurements of one modality (`n_umis`, `n_nonzero`, `p_mito`) are in that modality's cell table, under their plain names. A shared column is not named with a modality's name and an underscore, so that software which sets the tables side by side, each modality's columns under its name (`rna_n_umis`, `grna_n_umis`), gets distinct names. The sceptre analysis format builds a model's covariate table that way (A14 there).
 - **Alternatives.** Everything on one modality's cell table; everything in the shared table.
 - **Why.** A batch belongs to the cell, not to its RNA. With two measured modalities, "everything on one modality" has no answer for where batch goes. *(measured)* The shared table round-trips in both directions between R and Python.
 - **Column names** *(Adopted)*. A name starts with a letter and uses letters, digits, underscores and dots. Dots are allowed because they are common: Seurat's defaults, which pertpy's example dataset carries, include `S.Score` and `percent.mito`. Without this rule such a column could sit in a file and never be used in a formula. *(measured)* R takes a dotted name in a formula as it is.
@@ -234,7 +235,7 @@ them, usually 16-bit (`bin/count_matrix_utils.py`); see D4.
   - *Why a vector may not be named like another vector's gRNA (D8.8).* sceptre's collapse renames `vector_id` to `grna_id`, so a stray match would silently merge two different things. A vector with one gRNA may still be named after it.
   - *What this covers without anything more.* Under one target per vector, barcode-based designs need no new structure: a barcode standing for several gRNAs with one target is a feature with counts and a target, already a row of the gRNA table. *(from the papers as reported to me; not independently checked)* Adamson et al. 2016 and Norman et al. 2019 identify a multi-guide vector by one barcode; Replogle et al. 2022 count each guide separately by direct capture; CaRPool-seq, CROPseq-multi, Cas12a arrays and VIPerturb-seq each use a barcode per array or per guide. Both schemes fit.
   - *Not added, on purpose:* a vector-to-gRNA table (needed only when a vector carries several targets), targets as lists, a position within the vector, a field for the detection scheme, and a field for the target molecule.
-  - *Left to analyses.* Because the data file holds per-gRNA counts and is written once, summing within a vector is a step of an analysis. Nothing in the data file depends on how an analysis does it. What it implies for sceptre's analyses is in [the sceptre analysis format's rationale](../sceptre-analysis-format/RATIONALE.md#a8-assignmentassignmentsparquet--decided).
+  - *Left to analyses.* Because the data file holds per-gRNA counts and is written once, summing within a vector is a step of an analysis. Nothing in the data file depends on how an analysis does it. What it implies for sceptre's analyses is in [the sceptre analysis format's rationale](../sceptre-analysis-format/RATIONALE.md#a8-guide-assignments).
 - **No entry for the target molecule** *(Decided)*. Target coordinates are genomic positions; a screen that knocks down RNA names its transcript in `grna_target` and may leave coordinates out. Nothing in an analysis depends on the molecule: counts, assignments, targets and tests are the same, and the coordinates are used only when the user builds cis pairs. The optional `perturbation_type` (D10) records which kind of screen it was, and its knockdown value is the RNA-targeting case.
 - **The name `grna` is a slight wart.** The modality holds whatever identifies the perturbation, which for some designs is a barcode and could in principle be something other than a gRNA. It is kept because sceptre's vocabulary uses it throughout and another name buys nothing within this scope.
 - **Positions are 1-based with both ends included** *(Adopted)*. `target_start` is the first base of the target and `target_end` the last. One fixed convention for the whole format, with no entry saying which is in use.
@@ -252,13 +253,13 @@ them, usually 16-bit (`bin/count_matrix_utils.py`); see D4.
 - **Decision.** Every cell and every feature has a unique text identifier. Feature IDs are unique within a modality. RNA and gene activity may share Ensembl IDs. The selected modality and the feature index together identify the measurement.
 - **Why.** Principle 4. Cell identifiers are also load-bearing for results: R's current random-number protocol keys each cell's draws on its identifier *(verified, `R/rng_v2.R`)*.
 - **Screens without barcodes.** The writer assigns the positions `"1"`, `"2"`, ... as identifiers and stores them, as R does in memory today *(verified)*. Because identifiers affect results, they are fixed in the file, so both languages see the same ones.
-- **No line feeds.** An identifier must not contain a line feed, so that a list of identifiers joined by line feeds is unambiguous. The sceptre analysis format hashes such a list to link an analysis to its data (A1 there).
+- **No line feeds.** An identifier must not contain a line feed, so that a list of identifiers joined by line feeds is unambiguous. The analysis verification suite uses such lists to compare cell IDs. The analysis itself links to the data by `dataset_id`.
 - **IGVF.** The same: cells, genes and guides are named by identifier (the cell barcode with a measurement-set suffix, the Ensembl gene identifier without its version, the guide name), and tables are keyed by them.
 
 ### D10. File-level metadata: a native record, not JSON text — *Adopted*
 
-- **Decision.** Scalar text entries at the top level of `uns`: `perturb_seq_format` (the version, such as `0.1`) and `dataset_id` (a random identifier assigned when the file is written, by which an analysis names its data file), and the optional entries below.
-- **At the top level, under no tool's name** *(Decided)*. These entries are facts about the dataset, and other tools should be able to read and write them. Under a key named for one tool, another tool would have to write into that tool's space or invent its own key for the same facts. Dataset facts at the top level of `uns` is what CELLxGENE's schema does *(not independently checked)*. The two entries that are the format's own bookkeeping carry distinctive names, because every tool shares this level: the version entry names the format, and `dataset_id` and `title` are not `id` and `name`.
+- **Decision.** Scalar text entries at the top level of `uns`: `data_format` (the version, such as `0.1`) and `dataset_id` (a random identifier assigned on import and preserved on copying), and the optional entries below.
+- **At the top level, under no tool's name** *(Decided)*. These entries are facts about the dataset, and other tools should be able to read and write them. Under a key named for one tool, another tool would have to write into that tool's space or invent its own key for the same facts. Dataset facts at the top level of `uns` is what CELLxGENE's schema does *(not independently checked)*. The format uses `data_format` for its version and `dataset_id` for identity. A file can also carry a human-readable `title` and a `source` URL, DOI or accession. Neither is needed to link an analysis.
 - **No `moi`** *(Decided)*. Whether a screen is treated as low or high multiplicity of infection is a choice about how to analyse it. The same data can reasonably be analysed either way, and real screens are not all one or the other. In the sceptre analysis format it is a setting of the analysis's parameters record (A3.6 there), not an entry of the data file.
 - **A two-part version** *(Decided)*. The version is `MAJOR.MINOR`. A minor increase adds something an older reader can safely ignore; a major increase is a change after which an older reader could misread a file. A reader reads any file of the major version it knows and refuses another.
   - *Why.* With one number, every addition either goes unrecorded or forces every reader to refuse the file. Two parts let a file say what it uses while old readers keep working. The stamp is in every file, so this had to be settled before the freeze.
@@ -268,7 +269,7 @@ them, usually 16-bit (`bin/count_matrix_utils.py`); see D4.
 - **Alternatives.** One JSON string; HDF5 attributes.
 - **Why.** Principle 5. *(measured)* Both languages write and read a nested record with true scalars; R needs one attribute set on each value to write a scalar. A JSON string needed a low-level HDF5 write in R and is opaque to HDF5 tools.
 - **No list of text columns.** Under D7 every text covariate is a categorical, and the few text columns of the feature tables are named in `SPEC.md`, so no entry needs to mark them.
-- **The version here is the data file's own.** An analysis has a separate one in `analysis.json`.
+- **The version here is the data file's own.** An analysis records its own version in the `analysis_format` field of `analysis.json`.
 - **What kind of screen it was: `perturbation_type`, `organism`, `genome_build`** *(Decided)*. Three text entries. No reader's behaviour depends on them. The first two are optional; `genome_build` is required in a file whose gRNA table has positions (D8.14), and optional otherwise.
   - *Why they are in now, though nothing reads them.* "Nothing reads it, so it can be added later" is the right test for a value that follows from other stored values (principle 7). It is the wrong test for provenance. What kind of CRISPR perturbation a screen used is known at import, cannot be worked out from anything in the file, and is lost for good if not written down. It is also needed to read a results table at all: a log2 fold change of −1 is the expected result under CRISPRi and a surprising one under CRISPRa. The dividing rule already settles where it goes: the data file holds what is known at import.
   - *The vocabulary* for `perturbation_type` is crisprVerse's five kinds: `CRISPRko`, `CRISPRi`, `CRISPRa`, `CRISPRbe`, `CRISPRkd` *(crisprDesign README, not independently checked; that `CRISPRkd` means knockdown of RNA with an RNA-targeting enzyme should be confirmed)*. CELLxGENE's schema, the EMBL-EBI Perturbation Catalogue and scPerturb record the same concept *(not independently checked)*. A new kind is a minor addition.
@@ -278,11 +279,13 @@ them, usually 16-bit (`bin/count_matrix_utils.py`); see D4.
 
 ### D11. Compression — *Adopted: writer's choice*
 
-- **Decision.** The count arrays may be uncompressed or gzip-compressed. No other filter.
+- **Decision.** Count arrays may be uncompressed or gzip-compressed, with or without shuffle (D11.1).
 - **Why.** HDF5 decompresses transparently, so this is not locked in (principle 8). *(measured)* gzip made a synthetic matrix 5.7 times smaller and 15 times slower to read (588 MB and 0.07 s, against 103 MB and 1.2 s). Other filters need plugins that one language or the other lacks. *(inferred; not tested)*
 - **Default for our writers.** Uncompressed, for files that are analysed; gzip for archiving. Public pysceptre chose the same for the same reason *(verified)*.
 
 ### D12. What is not in the data file — *Decided*
+
+The data file needs raw gRNA counts. Assignment calls alone cannot supply those counts.
 
 Nothing an analysis produces: no assignments, no kept-or-removed flag, no
 gRNA groups, no results. Public pysceptre keeps a kept-or-removed flag in the
@@ -441,10 +444,10 @@ format's rationale](../sceptre-analysis-format/RATIONALE.md#suggested-changes-to
 | Piece | Where | What it is for |
 |---|---|---|
 | The rules | `SPEC.md` | Numbered statements, each a file rule, a behaviour rule or guidance, with a scope, a glossary and the library versions it is defined against. A validator's report cites them (`D4.1`) |
-| The introduction | `overview.qmd` | One page: the principles, the main choices with their reasons in short, an example file, how a file is read and written, and how the format is checked |
+| The introduction | `overview.qmd` | The interactive example, code and checks for the Overview, Reading and writing, and Validation pages |
 | The reasons | this document | Why each rule is what it is |
 | Data-file definition | `spec/screen.json` | The structure of a data file as data: required groups, number types, encodings, allowed column kinds, required columns and metadata. Both validators read it |
-| Conformance files | `conformance/`, built by `verify/make_conformance.py` | 12 conforming files, written by R and by Python, and 44 that each break a rule, with the rules a validator must report. Five of the 44 store counts or index arrays in another number type, which a reader must still read (D4.4) |
+| Conformance files | `conformance/`, built by `verify/make_conformance.py` | 14 conforming files based on R and Python output and 51 invalid files with expected validation findings. Five of the invalid files store counts or index arrays in another number type, which a reader must still read (D4.4) |
 | Validator | `validate_screen()` in `format/perturb_seq_data.R` and `format/perturb_seq_data.py` | Checks a data file without building a package object, and reports every problem, not only the first |
 
 **Why define it this way.** Writing the schemas exposes ambiguities in the
@@ -501,16 +504,15 @@ specification.
 
 **The verification suite** (`verify/run.sh`) needs no package that analyses
 the data and runs on the committed files with standard libraries only.
-*(measured, on macOS, Linux and Windows)* Each group of checks runs in R and in
-Python, all passing:
+The GitHub workflow runs the suite on macOS, Linux and Windows. Each group runs in R and Python:
 
 - the validators and readers on the conformance set. Both validators accept
-  all 12 conforming files and report exactly the expected rules for all 44
-  broken ones, the same in both languages. 36 rules are exercised by at least
-  one broken file. One more is checked with no file: D11.1 (no filter other
-  than gzip), because R cannot read a file compressed otherwise at all;
+  the ID-only cell tables and report D2.3 at the affected path for a missing
+  table, missing index or reordered shared IDs. Both languages check the
+  expected rules on every case. 36 rules are exercised by at least
+  one broken file. One more is checked with no file: D11.1 (only gzip and shuffle filters are allowed);
 - an encoding matrix: each kind of value written by each language's standard
-  libraries and read by the other's. The overview counts the four supported encodings in each direction. The suite records reader behavior on excluded encodings so maintainers can revisit a restriction when libraries change;
+  libraries and read by the other's. The Validation page counts supported round trips in each direction. The suite records reader behavior on excluded encodings so maintainers can revisit a restriction when libraries change;
 - readers written elsewhere: anndata, scanpy, HDF5Array;
 - the 64-bit branch of the index type, with the limit lowered (D4);
 - what a writer does beyond producing a conforming file: a copy keeps the
@@ -521,10 +523,9 @@ The two temporary writers are compared with each other, on seeded random
 content, in the sceptre analysis format's folder, because that check writes
 an analysis as well.
 
-**The overview** (`overview.qmd`, published at <https://katsevich-lab.github.io/sceptre-hub/file-formats/perturb-seq-data-format/overview.html>) is the
-introduction, not a check: it shows the example data file as an annotated
-tree, with descriptions read from `spec/`, and reports what the verification
-suite found when it was rendered. It renders R and Python in one process
+**The [Overview](https://katsevich-lab.github.io/sceptre-hub/file-formats/index.html#data)** shows the example as an interactive tree.
+The same source (`overview.qmd`) supplies the code on [Reading and writing](https://katsevich-lab.github.io/sceptre-hub/file-formats/reading-and-writing.html#data)
+and the verification results on [Validation](https://katsevich-lab.github.io/sceptre-hub/file-formats/validation.html#data). It renders R and Python in one process
 *(measured, macOS only)*.
 
 **What these cannot show.**
@@ -533,9 +534,7 @@ suite found when it was rendered. It renders R and Python in one process
   author. The readers written elsewhere reduce that weakness and only an
   outside implementer removes it.
 
-**The example files are fixed.** Nothing here regenerates them. A format
-change converts them in place, with code kept beside the change, which is
-also a direct test that old files can be carried forward.
+**The example files are fixed.** The verification suite reads the committed files. Draft revisions can update them without promising migration support.
 
 ### Taken from Apache Arrow's practice
 
@@ -676,9 +675,7 @@ in-memory matrix would not fit such data.
 
 Everything in [Number and text types](#number-and-text-types) and [The data file](#the-data-file), and the validator of [How the format is defined and checked](#how-the-format-is-defined-and-checked). The code is
 `format/perturb_seq_data.R` and `format/perturb_seq_data.py`; `example/` holds
-files in the format. Whether the files hold everything an analysis needs was
-checked once with both packages, together with the analysis format; [its
-rationale](../sceptre-analysis-format/RATIONALE.md#appendix-b-what-the-prototype-implements) records that.
+files in the format. The [analysis format’s object checks](../sceptre-analysis-format/RATIONALE.md#appendix-b-what-the-prototype-implements) rebuild analyses with sceptre 0.99.1. There is no pysceptre object round trip for this revision.
 
 **Limits that remain.** These are limits of the prototype or of what was
 tested, not open choices:
@@ -688,8 +685,7 @@ tested, not open choices:
 - A value may come back equal but not identical: an integer column with
   missing values is stored as doubles.
 - Refused with a message: a gRNA under two targets.
-- Tested once at scale (Appendix A): 207,324 cells. The suite passes on Linux
-  as on macOS. Not tested: Zarr, the R readers anndataR and zellkonverter, and
+- Tested once at scale (Appendix A): 207,324 cells. Not tested: Zarr, the R readers anndataR and zellkonverter, and
   a file whose second measured modality is real data (the conformance file
   with a `hashing` modality holds a synthetic matrix).
 
@@ -701,5 +697,5 @@ tested, not open choices:
 | `example/lowmoi` | sceptre's built-in low-MOI data: 1,000 cells, 100 genes, 50 gRNAs |
 | `example/types` | 6 cells, synthetic: a data file with a factor whose levels are not alphabetical, a text covariate, a true/false covariate, a covariate with missing values, and a gRNA table with missing text and a missing integer |
 
-These files are fixed: nothing here regenerates them. Analyses of the first
+The verification suite reads these fixed examples. Analyses of the first
 two are the examples of the sceptre analysis format.

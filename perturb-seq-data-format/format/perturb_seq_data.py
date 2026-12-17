@@ -47,7 +47,7 @@ METADATA = tuple(SCREEN_SPEC["metadata"]["entries"])
 OPTIONAL_METADATA = tuple(k for k, v in SCREEN_SPEC["metadata"]["entries"].items() if not v.get("required"))
 
 
-VERSION_ENTRY, ID_ENTRY = "perturb_seq_format", "dataset_id"
+VERSION_ENTRY, ID_ENTRY = "data_format", "dataset_id"
 
 
 GRNA = "grna"
@@ -328,9 +328,12 @@ def _filters(dataset) -> set:
 
 
 def _index_of(table):
+    import h5py
+
     name = table.attrs.get("_index")
     name = name.decode() if isinstance(name, bytes) else name
-    return _text(table[name][()]) if name is not None and name in table else None
+    index = table.get(name) if isinstance(name, str) and name else None
+    return _text(index[()]) if isinstance(index, h5py.Dataset) else None
 
 
 def validate_screen(file, index_limit=None) -> pd.DataFrame:
@@ -384,18 +387,25 @@ def validate_screen(file, index_limit=None) -> pd.DataFrame:
             if allowed and scalar_of(name, "string") and _text(record[name][()])[0] not in allowed:
                 log.add("D10.6", f"{where}/{name}", f"must be one of {', '.join(allowed)}.")
 
-        # cells: the same, in the same order, in every modality and in the shared table
-        cells = _index_of(f[f"mod/{GRNA if GRNA in in_file else in_file[0]}/obs"])
+        # D2.3 requires an index even when there are no annotation columns.
+        # Compare against grna when possible, otherwise use the first available axis.
+        paths = [f"mod/{name}/obs" for name in sorted(in_file, key=lambda name: name != GRNA)]
+        cells = None
+        missing_obs = set()
+        for path in [*paths, "obs"]:
+            table = f.get(path)
+            ids = _index_of(table) if isinstance(table, h5py.Group) else None
+            if ids is None:
+                log.add("D2.3", path, "A cell table with cell identifiers is required.")
+                missing_obs.add(path)
+            elif cells is None:
+                cells, reference = ids, path
+            elif ids != cells:
+                log.add("D2.3", path, f"Must have the same cells in the same order as {reference}.")
         if cells is None:
-            log.add("D2.3", "mod", "A modality has no cell identifiers.")
             return log.all()
         if len(set(cells)) != len(cells):
             log.add("D9.1", "obs", "Cell identifiers are not unique.")
-        for name in in_file:
-            if _index_of(f[f"mod/{name}/obs"]) != cells:
-                log.add("D2.3", f"mod/{name}/obs", "does not hold the same cells in the same order as 'grna'.")
-        if "obs" in f and _index_of(f["obs"]) != cells:
-            log.add("D2.3", "obs", "The shared cell table does not hold the same cells in the same order.")
         features = {name: _index_of(f[f"mod/{name}/var"]) or [] for name in in_file}
         every = [x for name in in_file for x in features[name]]
         if any(len(set(ids)) != len(ids) for ids in features.values()):
@@ -437,6 +447,8 @@ def validate_screen(file, index_limit=None) -> pd.DataFrame:
         # column kinds (D7); returns each column's kind
         def check_table(table, cell_table):
             allowed = SCREEN_SPEC["cell_tables" if cell_table else "feature_tables"]["column_kinds"]
+            if table in missing_obs:
+                return {}  # D2.3 already reported the absent table or index.
             group = f[table]
             index = group.attrs.get("_index")
             index = index.decode() if isinstance(index, bytes) else index
@@ -460,12 +472,11 @@ def validate_screen(file, index_limit=None) -> pd.DataFrame:
                     log.add("D5.3", path, "is not a valid column name (letters, digits, underscores and dots, starting with a letter).")
             return kinds
 
-        if "obs" in f:
-            shared = check_table("obs", True)
-            for name in in_file:
-                for column in shared:
-                    if column.startswith(f"{name}_"):
-                        log.add("D5.1", f"obs/{column}", "A shared column must not start with a modality's name and an underscore.")
+        shared = check_table("obs", True)
+        for name in in_file:
+            for column in shared:
+                if column.startswith(f"{name}_"):
+                    log.add("D5.1", f"obs/{column}", "A shared column must not start with a modality's name and an underscore.")
         for name in in_file:
             table = f"mod/{name}/obs"
             kinds = check_table(table, True)

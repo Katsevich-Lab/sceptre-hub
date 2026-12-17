@@ -32,7 +32,6 @@ QC_COLUMNS = ["grna_target", "response_id", "n_nonzero_trt", "n_nonzero_cntrl", 
 SETTINGS = {"moi": "high", "formula": FORMULA, "side": "both", "resampling_mechanism": "permutations", "resampling_approximation": "skew_normal",
             "control_group": "complement", "grna_integration_strategy": "union", "B1": 499, "B2": 4999, "B3": 0,
             "multiple_testing_method": "BH", "multiple_testing_alpha": 0.1}
-STAMP = "2026-01-01T00:00:00Z"
 
 
 def write_all(inputs, folder, language):
@@ -60,26 +59,28 @@ def write_all(inputs, folder, language):
     sf.write_screen(mdata, screen)
 
     analysis = folder / f"analysis-{language}"
-    provenance = {"package": "verify", "version": "0", "language": "Python", "written_at": STAMP}
     back = md.read_h5mu(screen)
-    sf.init_analysis(analysis, sf.screen_link(back), "rna")
+    sf.init_analysis(analysis, str(back.uns["dataset_id"]), "rna")
     pairs = pd.DataFrame(inputs["pairs"], columns=["grna_target", "response_id"]).astype(object)
     none = pairs.iloc[:0]
     results = pd.DataFrame(inputs["results"]).astype({"n_nonzero_trt": "int32", "n_nonzero_cntrl": "int32"})
     sf.write_stage(analysis, "set_analysis_parameters", {"settings": SETTINGS},
-                   {"set_analysis_parameters/discovery_pairs": pairs, "set_analysis_parameters/positive_control_pairs": none}, provenance)
+                   {"set_analysis_parameters/discovery_pairs": pairs, "set_analysis_parameters/positive_control_pairs": none})
     sf.write_stage(analysis, "assign_grnas", {"settings": {"method": "thresholding", "hyperparameters": {"threshold": 5}}},
-                   {"assign_grnas/assignments": sf.calls_from_pairs(cells, inputs["grnas"], pd.DataFrame(inputs["assignments"], columns=["grna_id", "cell_id"]))}, provenance)
+                   {"assign_grnas/assignments": sf.calls_from_pairs(cells, inputs["grnas"], pd.DataFrame(inputs["assignments"], columns=["grna_id", "cell_id"]))})
     sf.write_stage(analysis, "run_qc", {"settings": {"response_n_umis_range": [0.01, 0.99], "response_n_nonzero_range": [0.01, 0.99],
-                                                 "p_mito_threshold": 0.2, "n_nonzero_trt_thresh": 7, "n_nonzero_cntrl_thresh": 7, "B3": 0}},
+                                                 "p_mito_threshold": 0.2, "n_nonzero_trt_thresh": 7, "n_nonzero_cntrl_thresh": 7, "B3": 0},
+                                        "cells_removed": inputs["cells_removed"]},
                    {"run_qc/cells": pd.DataFrame({"cell_id": np.array(cells, dtype=object), "in_use": inputs["in_use"]}),
                     "run_qc/discovery_pair_qc": results[QC_COLUMNS],
-                    "run_qc/positive_control_pair_qc": results[QC_COLUMNS].iloc[:0]}, provenance)
+                    "run_qc/positive_control_pair_qc": results[QC_COLUMNS].iloc[:0]})
+    # There are no positive-control pairs. A saved power stage still has a typed results table.
+    results = results.astype({"p_value": float, "fold_change": float, "se_fold_change": float, "log_2_fold_change": float})
+    sf.write_stage(analysis, "run_power_check", tables={"run_power_check/results": results.iloc[:0]})
     called = [r["p_value"] for r in inputs["results"] if r["p_value"] is not None and r["p_value"] < 0.2]
-    sf.write_stage(analysis, "run_discovery_analysis", {"settings": {}, "significance_threshold": max(called) if called else None},
-                   {"run_discovery_analysis/results": results.astype({"p_value": float, "fold_change": float, "se_fold_change": float, "log_2_fold_change": float})}, provenance)
-    in_use = [c for c, keep in zip(cells, inputs["in_use"]) if keep]
-    sf.write_fits(analysis, pd.DataFrame(inputs["fits"]), {"screen_id": inputs["id"], "formula": FORMULA, "cells_in_use_sha256": sf.sha256_ids(in_use), "control_group": "complement"})
+    sf.write_stage(analysis, "run_discovery_analysis", {"significance_threshold": max(called) if called else None},
+                   {"run_discovery_analysis/results": results})
+    sf.write_fits(analysis, pd.DataFrame(inputs["fits"]))
 
 
 def column_values(node):
@@ -134,8 +135,8 @@ if __name__ == "__main__":
 
         # the analysis folders, table by table
         r_folder, py_folder = folder / f"analysis-{A}", folder / f"analysis-{B}"
-        r_tables = sorted(str(p.relative_to(r_folder)) for p in r_folder.rglob("*.parquet") if "fits" not in p.parts)
-        py_tables = sorted(str(p.relative_to(py_folder)) for p in py_folder.rglob("*.parquet") if "fits" not in p.parts)
+        r_tables = sorted(str(p.relative_to(r_folder)) for p in r_folder.rglob("*.parquet") if "cache" not in p.parts)
+        py_tables = sorted(str(p.relative_to(py_folder)) for p in py_folder.rglob("*.parquet") if "cache" not in p.parts)
         results.add(f"{seed}: the two analyses have the same tables", r_tables == py_tables, f"{r_tables} / {py_tables}")
         for name in r_tables:
             x, y = pq.read_table(r_folder / name), pq.read_table(py_folder / name)
@@ -147,13 +148,12 @@ if __name__ == "__main__":
             expected = json.loads((folder / f"design-{label}.json").read_text())
             results.add(f"{seed}: formula {rhs} gives identical columns and equal values in R and Python",
                         list(matrix) == expected["columns"] and np.allclose(matrix, expected["values"], atol=1e-14, rtol=1e-14))
-        fits = lambda f: [(r.response_id, [float(v) for v in r.coefficients], float(r.theta)) for r in sf.read_fits(f)["table"].itertuples()]
+        fits = lambda f: [(r.response_id, [float(v) for v in r.coefficients], float(r.theta)) for r in sf.read_fits(f).itertuples()]
         results.add(f"{seed}: fit cache has the same rows, to the last bit", fits(r_folder) == fits(py_folder))
         for stage in sf.STAGES:
             if (r_folder / stage / "record.json").exists():
-                strip = lambda rec: {k: (v if k != "provenance" else {**v, "language": ""}) for k, v in rec.items()}
                 x, y = json.loads((r_folder / stage / "record.json").read_text()), json.loads((py_folder / stage / "record.json").read_text())
-                results.add(f"{seed}: {stage} record equal apart from the writer's language", strip(x) == strip(y), f"{x} / {y}" if strip(x) != strip(y) else "")
+                results.add(f"{seed}: {stage} records agree", x == y, f"{x} / {y}" if x != y else "")
 
         # the first implementation's file read back and compared with the source
         back = md.read_h5mu(r_file)
@@ -172,7 +172,10 @@ if __name__ == "__main__":
         results.add(f"{seed}: gRNA table read from {A}'s file equals the source",
                     list(back["grna"].var["grna_target"]) == inputs["grna_target"] and starts == inputs["target_start"]
                     and [None if v is None or pd.isna(v) else v for v in back["grna"].var["target_chr"]] == inputs["target_chr"])
-        saved = sf.read_analysis(r_folder)
+        saved = sf.read_analysis(r_folder, r_file)
+        results.add(f"{seed}: {A}'s zero-row power stage is present without a record",
+                    "run_power_check" in saved["stages"] and saved["tables"]["run_power_check/results"].empty
+                    and not (r_folder / "run_power_check/record.json").exists())
         got = saved["tables"]["run_discovery_analysis/results"]
         want = pd.DataFrame(inputs["results"]).sort_values(["grna_target", "response_id"], key=lambda s: s.map(lambda v: v.encode())).reset_index(drop=True)
         equal = all(

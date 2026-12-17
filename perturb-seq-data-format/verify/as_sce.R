@@ -10,6 +10,7 @@ read_as_sce <- function(file, main_modality = NULL) {
             if (grepl("sampleMap", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
         }
     )
+    check_screen(mae)
     stamp <- S4Vectors::metadata(mae)
     stamp <- lapply(stamp[intersect(names(SCREEN_SPEC$metadata$entries), names(stamp))], function(x) as.vector(x)[1])
     main <- main_modality_of(names(mae), main_modality, file)
@@ -51,7 +52,7 @@ read_as_sce <- function(file, main_modality = NULL) {
         SingleCellExperiment::altExp(sce, name) <- other
     }
     S4Vectors::metadata(sce) <- c(
-        list(perturb_seq_format = stamp$perturb_seq_format, dataset_id = stamp$dataset_id, main_modality = main),
+        list(data_format = stamp$data_format, dataset_id = stamp$dataset_id, main_modality = main),
         stamp[intersect(OPTIONAL_METADATA, names(stamp))]
     )
     sce

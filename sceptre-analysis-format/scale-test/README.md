@@ -63,6 +63,9 @@ first: a response's rows are spread over every row group.
 
 ### The fit cache: time grows with the number of part files
 
+These historical timings include the previous draft's per-file metadata check.
+The current scripts read plain Parquet and omit the metadata-only benchmark.
+
 20,000 fits of 20 coefficients each, 4 MB in one file, split over more and
 more part files. Reading costs about 9 milliseconds a part, the same whether
 or not the files were read just before.

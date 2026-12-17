@@ -20,10 +20,6 @@ if (operation == "read_all") {
   rows <- nrow(collect(rows))
 } else {
   files <- sort(list.files(path, pattern = "\\.parquet$", full.names = TRUE))
-  for (f in files) {
-    meta <- nanoparquet::read_parquet_metadata(f)$file_meta_data$key_value_metadata[[1]]
-    stopifnot("sceptre_fit_identity" %in% meta$key)
-  }
   rows <- nrow(do.call(rbind, lapply(files, nanoparquet::read_parquet)))
 }
 cat(sprintf('{"rows": %d, "seconds": %.2f}\n', rows, proc.time()[["elapsed"]] - start))

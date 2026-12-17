@@ -1,8 +1,7 @@
 {
-  "format": "9.0",
+  "analysis_format": "9.0",
+  "software": "sceptre",
+  "software_version": "0.99.1",
   "response_modality": "rna",
-  "screen": {
-    "id": "b907fd1b151fd398b78ff993ae9e86d6",
-    "title": "sceptre high-MOI example data"
-  }
+  "dataset_id": "b907fd1b151fd398b78ff993ae9e86d6"
 }

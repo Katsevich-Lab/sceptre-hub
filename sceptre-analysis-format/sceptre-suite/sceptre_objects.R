@@ -28,11 +28,21 @@ unit_group <- function(table, strategy) if (identical(strategy, "union")) table$
 result_slot <- c(run_calibration_check = "calibration_result", run_power_check = "power_result", run_discovery_analysis = "discovery_result")
 
 # ------------------------------------------------------------------ writing
-write_sceptre_object <- function(object, screen_file, directory, modality = "rna") {
+# Optional annotations outside the fitted object travel with the parameters.
+# Pass one row per screen cell keyed by cell_id. These do not change the model.
+write_sceptre_object <- function(object, screen_file, directory, modality = "rna", cell_covariates = NULL) {
     done <- called(object)
+    if ("run_qc" %in% done) {
+        removed <- slot_of(object, "cell_removal_metrics")
+        if (!length(removed)) fmt_stop("Saving QC requires cell_removal_metrics.")
+        names(removed) <- sub("^n_cells_rm_", "", names(removed))
+    }
     sce <- read_as_sce(screen_file, modality)
     cells <- colnames(sce)
     grna_ids <- rownames(SingleCellExperiment::altExp(sce, "gRNA"))
+    if (!is.null(cell_covariates) && (anyDuplicated(cell_covariates$cell_id) || !setequal(cell_covariates$cell_id, cells))) {
+        fmt_stop("Cell covariates must contain exactly one row per screen cell.")
+    }
     must_follow(colnames(sceptre::get_response_matrix(object)), cells, "cells")
     must_follow(rownames(sceptre::get_response_matrix(object)), rownames(sce), "responses")
     # the covariates sceptre computed are the ones the data file stores
@@ -40,9 +50,9 @@ write_sceptre_object <- function(object, screen_file, directory, modality = "rna
     stored <- as.data.frame(SummarizedExperiment::colData(sce), optional = TRUE)
     names(stored) <- to_package_names(names(stored), modality)
     for (name in names(held)) must_follow(as.vector(stored[[name]]), as.vector(held[[name]]), paste0("covariate ", name))
-    fmt_init_analysis(directory, screen_link(sce), modality)
-    provenance <- list(package = "sceptre", version = as.character(utils::packageVersion("sceptre")), language = "R", written_at = "2026-11-19T00:00:00Z")
-    write <- function(stage, record, tables = list()) fmt_write_stage(directory, stage, record, tables[!vapply(tables, is.null, logical(1))], provenance)
+    fmt_init_analysis(directory, S4Vectors::metadata(sce)$dataset_id, modality,
+                      software = "sceptre", software_version = as.character(utils::packageVersion("sceptre")))
+    write <- function(stage, record = NULL, tables = list()) fmt_write_stage(directory, stage, record, tables[!vapply(tables, is.null, logical(1))])
     low_moi <- isTRUE(slot_of(object, "low_moi"))
     strategy <- slot_of(object, "grna_integration_strategy")
     grna_table <- as.data.frame(slot_of(object, "grna_target_data_frame"), stringsAsFactors = FALSE)
@@ -70,7 +80,11 @@ write_sceptre_object <- function(object, screen_file, directory, modality = "rna
                 multiple_testing_alpha = slot_of(object, "multiple_testing_alpha"),
                 B1 = slot_of(object, "B1"), B2 = slot_of(object, "B2"), B3 = slot_of(object, "B3")
             )
-        ), list("set_analysis_parameters/discovery_pairs" = pairs$discovery, "set_analysis_parameters/positive_control_pairs" = pairs$positive_control))
+        ), list(
+            "set_analysis_parameters/discovery_pairs" = pairs$discovery,
+            "set_analysis_parameters/positive_control_pairs" = pairs$positive_control,
+            "set_analysis_parameters/cell_covariates" = cell_covariates
+        ))
     }
 
     if ("assign_grnas" %in% done) {
@@ -100,16 +114,14 @@ write_sceptre_object <- function(object, screen_file, directory, modality = "rna
             if (nrow(table) > 0L) must_follow(n_pairs_passing(table, strategy), slot_of(object, paste0("n_ok_", type, "_pairs")), paste0("n_ok_", type, "_pairs"))
             table
         })
-        removed <- slot_of(object, "cell_removal_metrics")
         thresholds <- slot_of(object, "cellwise_qc_thresholds")
-        write("run_qc", list(
-            settings = list(
-                n_nonzero_trt_thresh = slot_of(object, "n_nonzero_trt_thresh"), n_nonzero_cntrl_thresh = slot_of(object, "n_nonzero_cntrl_thresh"),
-                response_n_umis_range = I(thresholds$response_n_umis_range), response_n_nonzero_range = I(thresholds$response_n_nonzero_range),
-                p_mito_threshold = thresholds$p_mito_threshold, B3 = slot_of(object, "B3")
-            ),
-            summaries = list(cells_removed = as.list(stats::setNames(removed, sub("^n_cells_rm_", "", names(removed)))))
-        ), list(
+        record <- list(settings = list(
+            n_nonzero_trt_thresh = slot_of(object, "n_nonzero_trt_thresh"), n_nonzero_cntrl_thresh = slot_of(object, "n_nonzero_cntrl_thresh"),
+            response_n_umis_range = I(thresholds$response_n_umis_range), response_n_nonzero_range = I(thresholds$response_n_nonzero_range),
+            p_mito_threshold = thresholds$p_mito_threshold, B3 = slot_of(object, "B3")
+        ))
+        record$cells_removed <- as.list(removed)
+        write("run_qc", record, list(
             "run_qc/cells" = data.frame(cell_id = cells, in_use = seq_along(cells) %in% in_use, stringsAsFactors = FALSE),
             "run_qc/discovery_pair_qc" = pair_qc$discovery, "run_qc/positive_control_pair_qc" = pair_qc$positive_control
         ))
@@ -140,9 +152,14 @@ write_sceptre_object <- function(object, screen_file, directory, modality = "rna
             "run_calibration_check/results" = result_table("run_calibration_check"), "run_calibration_check/resamples" = resamples("run_calibration_check")
         ))
     }
-    if ("run_power_check" %in% done) write("run_power_check", list(settings = stats::setNames(list(), character())), list("run_power_check/results" = result_table("run_power_check"), "run_power_check/resamples" = resamples("run_power_check")))
+    if ("run_power_check" %in% done) {
+        write("run_power_check", tables = list(
+            "run_power_check/results" = result_table("run_power_check"),
+            "run_power_check/resamples" = resamples("run_power_check")
+        ))
+    }
     if ("run_discovery_analysis" %in% done) {
-        write("run_discovery_analysis", list(settings = stats::setNames(list(), character()), significance_threshold = significance_threshold(result_of("run_discovery_analysis"))),
+        write("run_discovery_analysis", list(significance_threshold = significance_threshold(result_of("run_discovery_analysis"))),
             list("run_discovery_analysis/results" = result_table("run_discovery_analysis"), "run_discovery_analysis/resamples" = resamples("run_discovery_analysis")))
     }
     fits <- slot_of(object, "response_precomputations")
@@ -150,17 +167,11 @@ write_sceptre_object <- function(object, screen_file, directory, modality = "rna
         terms <- colnames(slot_of(object, "covariate_matrix"))
         table <- data.frame(response_id = names(fits), theta = vapply(fits, function(f) f$theta, numeric(1)), stringsAsFactors = FALSE)
         table$coefficients <- lapply(fits, function(f) { must_follow(names(f$fitted_coefs), terms, "the terms of a saved fit"); unname(f$fitted_coefs) })
-        fmt_write_fits(directory, table[c("response_id", "coefficients", "theta")], fit_identity(object, sce, modality))
+        # sceptre stores only response-level fits here. With NT controls the
+        # package uses this slot only for calibration on the retained NT cells.
+        fmt_write_fits(directory, table[c("response_id", "coefficients", "theta")])
     }
     invisible(directory)
-}
-fit_identity <- function(object, sce, modality) {
-    list(
-        screen_id = S4Vectors::metadata(sce)$dataset_id,
-        formula = to_file_names(formula_text(slot_of(object, "formula_object")), modality),
-        cells_in_use_sha256 = sha256_ids(colnames(sce)[slot_of(object, "cells_in_use")]),
-        control_group = if (slot_of(object, "control_group_complement")) "complement" else "nt_cells"
-    )
 }
 
 # ------------------------------------------------------------------ reading
@@ -198,7 +209,6 @@ read_sceptre_object <- function(screen_file, directory) {
     imported <- import_from_file(screen_file, settings$moi, modality)
     object <- imported$object
     sce <- imported$sce
-    check_link(analysis$screen, sce, directory)
     cells <- colnames(sce)
     response_ids <- rownames(sce)
     grna_ids <- rownames(SingleCellExperiment::altExp(sce, "gRNA"))
@@ -238,12 +248,20 @@ read_sceptre_object <- function(screen_file, directory) {
         set("n_nonzero_trt_thresh", as.integer(q$n_nonzero_trt_thresh))
         set("n_nonzero_cntrl_thresh", as.integer(q$n_nonzero_cntrl_thresh))
         set("B3", as.integer(q$B3))
-        removed <- unlist(records$run_qc$summaries$cells_removed)
-        set("cell_removal_metrics", stats::setNames(as.integer(removed), paste0("n_cells_rm_", names(removed))))
+        removed <- records$run_qc$cells_removed
+        # The QC plot uses slot order. JSON object keys can arrive in any order.
+        reasons <- c("n_umis", "n_responses", "p_mito", "zero_twoplus_grnas", "user_specified", "total")
+        counts <- as.integer(unlist(removed[reasons]))
+        set("cell_removal_metrics", stats::setNames(counts, paste0("n_cells_rm_", reasons)))
         table_cells <- tables[["run_qc/cells"]][match(cells, tables[["run_qc/cells"]]$cell_id), , drop = FALSE]
         in_use <- which(table_cells$in_use)
         set("cells_in_use", in_use)
         set("grna_assignments", qc_assignments(raw, in_use, identical(settings$control_group, "nt_cells")))
+        # Calibration samples pairs using two derived count arrays. Rebuild
+        # them from the retained cells and assignments before a possible rerun.
+        counts <- sceptre:::compute_pairwise_qc_information(object)
+        set("M_matrix", counts@M_matrix)
+        set("n_nonzero_tot_vector", counts@n_nonzero_tot_vector)
         for (type in c("discovery", "positive_control")) {
             pair_qc <- tables[[paste0("run_qc/", type, "_pair_qc")]]
             if (nrow(pair_qc) == 0L) next
@@ -269,11 +287,12 @@ read_sceptre_object <- function(screen_file, directory) {
     }
     for (stage in intersect(c("run_calibration_check", "run_power_check", "run_discovery_analysis"), done)) set(result_slot[[stage]], data.table::as.data.table(result(stage)))
     if ("run_qc" %in% done) {
-        fits <- fmt_read_fits(directory, fit_identity(object, sce, modality))
+        fits <- tables[[FITS]]
         if (!is.null(fits)) {
             terms <- colnames(slot_of(object, "covariate_matrix"))
-            set("response_precomputations", lapply(stats::setNames(seq_len(nrow(fits$table)), fits$table$response_id), function(i) {
-                list(fitted_coefs = stats::setNames(fits$table$coefficients[[i]], terms), theta = fits$table$theta[i])
+            if (any(lengths(fits$coefficients) != length(terms))) fmt_stop("Saved fits do not match the design width.")
+            set("response_precomputations", lapply(stats::setNames(seq_len(nrow(fits)), fits$response_id), function(i) {
+                list(fitted_coefs = stats::setNames(fits$coefficients[[i]], terms), theta = fits$theta[i])
             }))
         }
     }

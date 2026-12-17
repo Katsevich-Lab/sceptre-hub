@@ -8,10 +8,17 @@ tr:has(a.rule-id:target) { background: #fff6d6; }
 #TOC a { overflow-wrap: anywhere; }
 #TOC code { white-space: normal; }
 
-/* a card: one per package on the home page, one per format on the file formats page */
+/* Package cards on the home page */
 .format-card { border-color: #ced4da !important; background: #fff; }
 .format-card h3 { font-size: 1.25rem; margin-top: 0; }
 .format-card p:last-child { margin-bottom: 0; }
 
-/* the sidebar: a format's name opens its overview, and its pages stay listed */
+/* Keep the File formats pages visible in the sidebar */
 .sidebar-item-toggle { display: none; }
+
+table.status { font-size: 0.88rem; }
+table.status :is(th, td):nth-child(n+3) { white-space: nowrap; }
+
+/* Keep long rule tables and identifiers within the format pages on small screens. */
+main > :is(#data, #analysis) table:not(.rows) { display: block; overflow-x: auto; }
+main > :is(#data, #analysis) :not(pre) > code { white-space: normal; overflow-wrap: anywhere; }

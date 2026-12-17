@@ -17,6 +17,7 @@ results <- list()
 for (case in cases) {
     found <- validate_screen(case$path)
     result <- list(rules = I(sort(unique(found$rule), method = "radix")), conforms = nrow(found) == 0L)
+    if (!is.null(case$expect_where)) result$correct_path <- identical(found$where, case$expect_where)
     if (!is.null(case$reads_as)) result$reads_correctly <- same_counts(case$path, case$reads_as)
     if (!is.null(case$conforming_with_index_limit)) {
         # the 64-bit branch of D4: no test file reaches the real limit, so the limit is lowered.
@@ -34,7 +35,7 @@ for (case in cases) {
     results[[case$name]] <- result
     expected <- sort(as.character(unlist(case$expect)), method = "radix")
     if (!identical(as.character(result$rules), expected) || !identical(result$conforms, case$conforms) || isFALSE(result$reads_correctly) ||
-        isFALSE(result$reader_refused) || isFALSE(result$wide_branch)) {
+        isFALSE(result$reader_refused) || isFALSE(result$wide_branch) || isFALSE(result$correct_path)) {
         wrong <- wrong + 1L
         cat("MISMATCH ", case$name, ": expected ", paste(expected, collapse = ", "), "; reported ",
             paste(result$rules, collapse = ", "), "\n", sep = "")

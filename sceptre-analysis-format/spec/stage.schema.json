@@ -1,148 +1,34 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "A stage record, <stage>/record.json, of a sceptre analysis folder (SPEC.md, A2 and A3)",
-  "type": "object",
-  "required": [
-    "stage",
-    "settings",
-    "provenance"
-  ],
-  "properties": {
-    "stage": {
-      "enum": [
-        "set_analysis_parameters",
-        "assign_grnas",
-        "run_qc",
-        "run_calibration_check",
-        "run_power_check",
-        "run_discovery_analysis"
-      ]
-    },
-    "settings": {
-      "type": "object"
-    },
-    "provenance": {
-      "type": "object",
-      "required": [
-        "package",
-        "version",
-        "language",
-        "written_at"
-      ],
-      "properties": {
-        "package": {
-          "type": "string"
-        },
-        "version": {
-          "type": "string"
-        },
-        "language": {
-          "type": "string",
-          "minLength": 1
-        },
-        "written_at": {
-          "type": "string",
-          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
-        }
-      }
-    }
-  },
-  "allOf": [
+  "$comment": "Power has no record. Validate each other record against #/definitions/<stage> using its containing directory.",
+  "anyOf": [
     {
-      "if": {
-        "properties": {
-          "stage": {
-            "const": "set_analysis_parameters"
-          }
-        },
-        "required": [
-          "stage"
-        ]
-      },
-      "then": {
-        "$ref": "#/definitions/set_analysis_parameters"
-      }
+      "$ref": "#/definitions/record"
     },
     {
-      "if": {
-        "properties": {
-          "stage": {
-            "const": "assign_grnas"
-          }
-        },
-        "required": [
-          "stage"
-        ]
-      },
-      "then": {
-        "$ref": "#/definitions/assign_grnas"
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "stage": {
-            "const": "run_qc"
-          }
-        },
-        "required": [
-          "stage"
-        ]
-      },
-      "then": {
-        "$ref": "#/definitions/run_qc"
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "stage": {
-            "const": "run_calibration_check"
-          }
-        },
-        "required": [
-          "stage"
-        ]
-      },
-      "then": {
-        "$ref": "#/definitions/run_calibration_check"
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "stage": {
-            "const": "run_power_check"
-          }
-        },
-        "required": [
-          "stage"
-        ]
-      },
-      "then": {
-        "$ref": "#/definitions/run_power_check"
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "stage": {
-            "const": "run_discovery_analysis"
-          }
-        },
-        "required": [
-          "stage"
-        ]
-      },
-      "then": {
-        "$ref": "#/definitions/run_discovery_analysis"
-      }
+      "$ref": "#/definitions/run_discovery_analysis"
     }
   ],
   "definitions": {
-    "set_analysis_parameters": {
+    "record": {
+      "type": "object",
       "required": [
         "settings"
+      ],
+      "properties": {
+        "settings": {
+          "type": "object"
+        },
+        "stage": false,
+        "provenance": false
+      }
+    },
+    "set_analysis_parameters": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/record"
+        }
       ],
       "properties": {
         "settings": {
@@ -229,8 +115,10 @@
       }
     },
     "assign_grnas": {
-      "required": [
-        "settings"
+      "allOf": [
+        {
+          "$ref": "#/definitions/record"
+        }
       ],
       "properties": {
         "settings": {
@@ -255,8 +143,13 @@
       }
     },
     "run_qc": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/record"
+        }
+      ],
       "required": [
-        "settings"
+        "cells_removed"
       ],
       "properties": {
         "settings": {
@@ -303,14 +196,54 @@
             }
           }
         },
-        "summaries": {
-          "type": "object"
+        "summaries": false,
+        "cells_removed": {
+          "type": "object",
+          "description": "Counts by reason can overlap. The total counts each excluded cell once.",
+          "required": [
+            "n_umis",
+            "n_responses",
+            "p_mito",
+            "zero_twoplus_grnas",
+            "user_specified",
+            "total"
+          ],
+          "properties": {
+            "n_umis": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "n_responses": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "p_mito": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "zero_twoplus_grnas": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "user_specified": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
       }
     },
     "run_calibration_check": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/record"
+        }
+      ],
       "required": [
-        "settings",
         "significance_threshold"
       ],
       "properties": {
@@ -346,25 +279,12 @@
         }
       }
     },
-    "run_power_check": {
-      "required": [
-        "settings"
-      ],
-      "properties": {
-        "settings": {
-          "type": "object"
-        }
-      }
-    },
     "run_discovery_analysis": {
+      "type": "object",
       "required": [
-        "settings",
         "significance_threshold"
       ],
       "properties": {
-        "settings": {
-          "type": "object"
-        },
         "significance_threshold": {
           "type": [
             "number",
@@ -373,7 +293,8 @@
           "minimum": 0,
           "maximum": 1
         }
-      }
+      },
+      "additionalProperties": false
     }
   }
 }

@@ -18,19 +18,6 @@ results, wrong = {}, 0
 for case in cases:
     found = sf.validate_analysis(case["path"], case.get("screen"))
     result = {"rules": sorted(set(found["rule"])), "conforms": len(found) == 0}
-    if "fits_used" in case:
-        # whether a reader takes fits from the cache of this folder (A13.5)
-        result["fits_as_expected"] = (sf.FITS in sf.read_analysis(case["path"])["tables"]) == case["fits_used"]
-    if "fits_for" in case:
-        fits = sf.read_fits(case["path"], case["fits_for"]["identity"])
-        result["fits_as_expected"] = fits is not None and len(fits["table"]) == case["fits_for"]["rows"]
-    if "linked_fit_hash" in case:
-        linked = sf.read_analysis(case["path"], case["screen"])
-        identity = linked["fits_identity"]
-        expected = case["linked_fit_hash"]
-        result["fits_as_expected"] = result.get("fits_as_expected", True) and (
-            (sf.FITS in linked["tables"]) == (expected is not None)
-            and (identity["cells_in_use_sha256"] if identity is not None else None) == expected)
     if case.get("reader_refuses"):
         try:
             sf.read_analysis(case["path"], case.get("screen"))
@@ -38,7 +25,7 @@ for case in cases:
         except ValueError:
             result["reader_refused"] = True
     results[case["name"]] = result
-    failed = [k for k in ("reader_refused", "fits_as_expected") if result.get(k) is False]
+    failed = result.get("reader_refused") is False
     if result["rules"] != sorted(case["expect"]) or result["conforms"] != case["conforms"] or failed:
         wrong += 1
         print(f"MISMATCH {case['name']}: expected {case['expect']}, reported {result}")

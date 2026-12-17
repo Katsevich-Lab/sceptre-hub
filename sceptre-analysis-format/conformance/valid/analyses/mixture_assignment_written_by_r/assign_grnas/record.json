@@ -1,5 +1,4 @@
 {
-  "stage": "assign_grnas",
   "settings": {
     "method": "mixture",
     "hyperparameters": {
@@ -17,11 +16,5 @@
       "probability_threshold": 0.8,
       "formula_object": "~log(rna_n_nonzero) + log(rna_n_umis) + log(grna_n_nonzero) + log(grna_n_umis) + batch"
     }
-  },
-  "provenance": {
-    "package": "sceptre",
-    "version": "0.99.1",
-    "language": "R",
-    "written_at": "2026-11-19T00:00:00Z"
   }
 }

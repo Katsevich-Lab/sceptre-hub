@@ -46,4 +46,4 @@ The Nextflow pipeline, for distributed analysis on clusters and the cloud.
 ## Development
 
 - [Roadmap](roadmap.qmd): the goals, and the work plan with its dependencies and timeline.
-- [File formats](file-formats/index.md): the Perturb-seq data file format and the sceptre analysis format.
+- [File formats](file-formats/index.md) shows the Perturb-seq data file and SCEPTRE analysis folder, with rationales, specifications, examples of reading and writing, and validation checks.

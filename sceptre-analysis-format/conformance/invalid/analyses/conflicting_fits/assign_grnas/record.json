@@ -1,0 +1,8 @@
+{
+  "settings": {
+    "method": "thresholding",
+    "hyperparameters": {
+      "threshold": 5
+    }
+  }
+}

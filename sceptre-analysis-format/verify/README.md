@@ -7,7 +7,7 @@ all of it and prints a summary; `verify/run.sh format` runs the part that uses
 no writer (the validators and standard readers on the committed files, and the
 standard Parquet libraries on each kind of column), and
 `verify/run.sh writers` the checks of the two writers in `format/`.
-[The overview](../overview.qmd) says what each check shows, and `../README.md` which
+[Validation](https://katsevich-lab.github.io/sceptre-hub/file-formats/validation.html#analysis) says what each check shows, and `../README.md` which
 libraries it needs.
 
 ## Testing another implementation

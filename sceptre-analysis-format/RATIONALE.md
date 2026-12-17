@@ -47,43 +47,51 @@ principles](../perturb-seq-data-format/RATIONALE.md#the-eight-principles), appli
 |---|---|---|---|
 | 1 | **The same files for R and Python.** | An analysis is started in one language and continued or read in the other, and what a file means should not depend on which wrote it. | Tables are Parquet, with the few column types both languages read and write correctly (A7.1). A real number in a record is written with 17 significant digits, so the number read is the number written (A3.4). Nothing depends on arithmetic giving the same bits on two platforms: a stored value is read, never rebuilt (`log_2_fold_change`, A12). |
 | 2 | **An analysis is kept apart from its data.** | One dataset is analysed many times, with different settings. The data is large and fixed at import; an analysis is small and gets redone. | An analysis is a folder of its own. It names its data file by its dataset ID (A1), never modifies it, can be stored anywhere, and can be read for its results without it. Every analysis choice lives here: which modality is the response (A1), the low or high MOI preset (A3.6), the assignments (A8), the cells in use (A9) and the grouping of gRNAs (A11). Extra covariates that a user supplies for an analysis are part of it and are saved with it, in its own covariate table (A14.6), so that the data file stays data only. |
-| 3 | **Every file is written once.** | A file edited in place can be left half-written, cannot be written safely by parallel jobs, and no longer shows which step produced what. | No stage edits a file an earlier stage wrote: stages add files (A6.2). Rerunning a stage deletes its files and those of the stages that come after it; the three testing stages are peers, so rerunning one of them deletes only its own (A4.2). Parallel jobs each write a part file of their own. A stage's record is written last, so an unfinished stage can be told from a finished one (A2). A column that could only be filled in once every job had finished, such as `significant`, is not stored (A12.3). |
-| 4 | **Identifiers, never positions.** | A row number means something only for one file in one order, and R counts from 1 where Python counts from 0. | Tables name cells, gRNAs and responses by identifier, and every identifier exists in the data file (A7.5). Tables survive subsetting, reordering and being written in pieces. |
-| 5 | **Existing conventions before invented ones.** | An existing format comes with readers, tools and users. An invented encoding needs code in two languages and has no other reader. | Parquet and JSON are used as specified, and the records are defined by JSON Schemas. How a part of the cache of saved model fits was made is stored in Parquet's own key-value metadata (A13.1). The data is a file of the Perturb-seq data file format, not something redefined here. |
+| 3 | **Each stage owns its outputs.** | A file edited in place can be left half-written, cannot be written safely by parallel jobs, and no longer shows which step produced what. | No stage edits a file an earlier stage wrote: stages add files (A6.2). The three testing stages can save their results independently. Parallel jobs each write a part file of their own. A column that could only be filled in once every job had finished, such as `significant`, is not stored (A12.3). |
+| 4 | **Identifiers, never positions.** | A row number means something only for one file in one order, and R counts from 1 where Python counts from 0. | Tables name cells, gRNAs and responses by identifier, and resolve the IDs against the data file (A7.5). Calibration group names encode member IDs (A11). Tables survive subsetting, reordering and being written in pieces. |
+| 5 | **Existing conventions before invented ones.** | An existing format comes with readers, tools and users. An invented encoding needs code in two languages and has no other reader. | Parquet and JSON are used as specified, and the records are defined by JSON Schemas. Saved response fits use the same ordinary Parquet layout as the other tables (A13.1). The data is a file of the Perturb-seq data file format, not something redefined here. |
 | 6 | **Readers ignore what they do not know.** | The format will grow, and files outlive the code that wrote them. Older software has to keep working on newer files where it can, and fail cleanly where it cannot. | Columns and files the format does not define are ignored, or kept where a table says so (A7.8). They can be added with a minor version. Software refuses an analysis of a major version it does not know (A1.1). |
-| 7 | **What follows from other stored values is not stored.** | Two copies of one fact can disagree, and the file then does not say which is right. | There is no `significant` column (A12.3) and no count of gRNAs per cell (A9). The exception is a value that cannot be rebuilt to the same number on every platform: `log_2_fold_change` is stored beside `fold_change`, and the validators check that the two agree (A12.2). `pass_qc` is stored beside the two counts it follows from, as sceptre reports it, and the validators check it against them and the QC record's thresholds (A10.4). |
-| 8 | **Files are harder to change than code.** | Code is corrected in the next release. A file already written stays as it is for years. | How today's code reads data is evidence when the pattern is sound. Where it is not, the format is chosen on its merits and the code change is listed under [Code changes this implies](#code-changes-this-implies): the members of a control group are a table, not text inside the group's name (A11). |
+| 7 | **What follows from other stored values is not stored.** | Two copies of one fact can disagree, and the file then does not say which is right. | There is no `significant` column (A12.3) and no count of gRNAs per cell (A9). The exception is a value that cannot be rebuilt to the same number on every platform: `log_2_fold_change` is required, and the validators compare it with `fold_change` when present (A12.2). `pass_qc` is stored beside the two counts it follows from, as sceptre reports it, and the validators check it against them and the QC record's thresholds (A10.4). |
+| 8 | **Files are harder to change than code.** | Code is corrected in the next release. A file already written stays as it is for years. | The format keeps existing conventions when readers can interpret them unambiguously. Each calibration group name joins its non-targeting guide IDs with a literal `&` (A11). Readers can recover the members without a separate table. See [Code changes this implies](#code-changes-this-implies) for changes to package code. |
 
 ---
 
 ## The format at a glance
 
+You choose the analysis folder’s name and location. Any number of analyses
+can refer to the same data file. Each saved stage has its own folder.
+
 ```
-my_analysis/                          ONE ANALYSIS. Any number per dataset, stored anywhere.
-├── analysis.json                     which dataset, which modality is the response; format version
-├── set_analysis_parameters/                       ONE FOLDER PER COMPLETED STAGE
-│   ├── record.json                   the stage's settings and files; written last
-│   ├── discovery_pairs.parquet       the pairs to test
-│   └── positive_control_pairs.parquet
-├── assign_grnas/
-│   ├── record.json
-│   └── assignments.h5ad
-├── run_qc/
-│   ├── record.json
-│   ├── cells.parquet                 one row per cell: kept or not
-│   ├── discovery_pair_qc.parquet     which pairs pass pairwise QC
-│   └── positive_control_pair_qc.parquet
-├── run_calibration_check/
-│   ├── record.json
-│   ├── results.parquet               one row per tested pair
-│   └── resamples.parquet             optional: resampled statistics
-├── run_power_check/                            record.json, results.parquet, resamples.parquet
-├── run_discovery_analysis/                        record.json, results.parquet, resamples.parquet
-└── fits/                             A CACHE, NOT A STAGE (A13)
-    └── response/                     one part file per job, each saying inside how its fits were made
+analysis.json                         dataset ID, response modality, format version, software and its version
+set_analysis_parameters/
+├── record.json
+├── discovery_pairs.parquet           the pairs to test
+├── positive_control_pairs.parquet
+└── cell_covariates.parquet           (optional) covariates supplied with the analysis
+assign_grnas/
+├── record.json
+└── assignments.h5ad
+run_qc/
+├── record.json
+├── cells.parquet                     one row per cell indicating whether it was kept
+├── discovery_pair_qc.parquet         which pairs pass pairwise QC
+└── positive_control_pair_qc.parquet
+run_calibration_check/
+├── record.json
+├── results.parquet                   one row per tested pair
+└── resamples.parquet                 (optional) resampled statistics
+run_power_check/
+├── results.parquet                   one row per tested pair
+└── resamples.parquet                 (optional) resampled statistics
+run_discovery_analysis/
+├── record.json
+├── results.parquet                   one row per tested pair
+└── resamples.parquet                 (optional) resampled statistics
+cache/                                (optional) cache for this analysis (A13)
+└── response_fits.parquet             one row per fitted response
 ```
 
-Any `.parquet` table may instead be a folder of part files with the same name.
+Any `.parquet` file may instead be a directory of the same name containing Parquet part files with the same schema.
 
 The data file and each analysis carry separate format versions, because the
 data file is read on its own and the two can change independently.
@@ -116,11 +124,13 @@ one rule, and no rounding between what a package computed and what it reads back
 
 ### A1. Linking an analysis to its dataset and its response modality — *Adopted*
 
-- **Decision.** `analysis.json` records:
-  - `format`, the analysis's format version;
-  - `response_modality`, the name of the modality this analysis tests (D2). It is always written, even when the file has only one candidate;
-  - `screen`: the dataset ID and optional path and title hints.
+- **Decision.** Each analysis starts with five fields in `analysis.json`.
+  - `analysis_format`, the analysis format version
+  - `software` and `software_version`, for example `sceptre` and `0.99.1`
+  - `response_modality`, the name of the modality this analysis tests (D2). It is always written, even when the file has only one candidate.
+  - `dataset_id`, the same identifier as in the data file’s `uns/dataset_id`.
 
+- **Why record the creator once.** An analysis can start in R and continue in Python or Nextflow. Recording the creator when the folder is made tells readers where the analysis began. Later stages can run independently without updating a shared file or keeping a history of software upgrades. The creator version says nothing about which software ran a particular stage. Readers check `analysis_format` and the data file’s `data_format` independently.
 - **The response modality is found here, never by a fixed name** *(Decided)*. The data file names its modalities for what was measured and marks none as the one to test (D2). So a reader takes the response modality from `analysis.json`, and ignores the modalities the analysis does not name: a file may carry a hashing modality, for instance.
 - **In the packages.** Both packages call the response modality `response` in memory today, and users write `response_n_umis` in formulas. The packages' own readers and writers translate between that and the file's names, so no package behaviour changes *(measured for sceptre: every round trip in [Appendix B](#appendix-b-what-the-prototype-implements) passed)*.
 - **Not in this format.** Testing two modalities in one analysis. Under this naming it is two analyses of one file.
@@ -132,36 +142,28 @@ one rule, and no rounding between what a package computed and what it reads back
 - **Why the dataset ID suffices.** The screen is imported once and treated as fixed. A copy keeps its ID, and a new import gets a new ID. The link alone cannot detect a file edited or subset by another tool that preserves the ID. Stage-specific checks still apply, including the cell and guide labels in the assignment matrix (A8.1).
 - **Defaults are for packages.** A package may choose the response modality for the user when the file has one candidate. The file is always explicit.
 - **Convention.** Analyses live in `analyses/<name>/` beside the data file unless there is a reason not to.
-- **Analyses far from their data** *(Decided; details Adopted)*. A data file may sit read-only on a server while its analyses live on a laptop or elsewhere on the server. The link allows this: it is the dataset `id`, a reader is told where the data file is and never follows `screen.path`, the data file knows nothing about its analyses, and an analysis folder can be read for its results with no data file at all. Four rules support it:
-  - *The hint is a relative path or a URL, never an absolute local path.* An absolute path names a user and a server's layout, and means nothing on another machine. The schema enforces the form and the validators report it (A1.4).
-  - *A writer records a path only when the data file is near*: in the analysis folder's parent or grandparent, or below one of them. Farther away, the relative path is a chain of `..` that names directories and helps nobody, so the writer records nothing.
-  - *A dataset may have a `title`*, for people, stored in the data file and copied into the link. An error can then say which dataset an analysis was run on instead of quoting a random `id`. The name is not part of the identity check.
-  - *A dataset may have a `source`*: a URL, DOI or accession, such as a GEO accession for a published screen.
-- **No dataset version** *(Decided)*. A version would be bookkeeping for every writer. The `id` changes when a dataset is imported again, which is the protection an analysis needs.
-- **Finding the data is package behaviour, not format.** A package can resolve a dataset `id` to a location through a search path or a small table in the user's own configuration. Nothing specific to one machine goes in `analysis.json`. If a package ever follows the hint by itself, it should do so only for locations the user has configured: a folder from an untrusted source could otherwise point a reader at any file or URL. None of this is built.
-- **Precedents** *(not independently checked)*. The common pattern is to identify data by a name or a hash, keep its location as a separate, replaceable mapping, allow only relative paths or URLs, and carry a label for people.
-  - *Frictionless Data Package*: a file reference is a relative POSIX path or an HTTP(S) URL; absolute paths are disallowed, as a security risk and as rarely useful.
-  - *BIDS*: references name a dataset, not a location; a separate table maps each name to a local or remote address; source datasets are recorded by URL, DOI and version.
-  - *DVC*: data is identified by a content hash with a relative path; the physical location is a named remote configured outside the pointer file.
+- **Locating the data.** The caller supplies the file. This lets several analyses share a read-only dataset and lets either side move without editing the analysis. Readers can open results without a data file. When given one, they check its format version, dataset ID and response modality. The optional title belongs to the data file alone.
+- **Dataset identity.** A new import receives a new `dataset_id`, so writers need no separate dataset version.
 - **IGVF.** Its checkpoint manifest links a continuation to its parent by a SHA-256 of the whole parent file, plus cell and feature counts, the pipeline commit and a hash of the gene annotation file (`bin/preinference_checkpoint.py`). That catches an in-place edit of the counts, which this format's link does not. It costs a full read of the file and breaks if the file is recompressed. An optional whole-file checksum could be added here for those who want that guarantee ([Fixed now, free to grow](#fixed-now-free-to-grow)).
 
-### A2. One record per stage, written last — *Adopted*
+### A2. One folder per saved stage — *Adopted*
 
-- **Decision.** Each completed stage has a folder named for it, holding its tables and `record.json`, which is written after the tables. The record holds the settings that stage used, small summaries, provenance (package, version, language and time).
+- **Decision.** Each folder holds the stage's outputs. Parameters, assignment, QC and calibration have settings. QC also records removal counts. Calibration and discovery record the significance threshold.
+- **Why discovery has only a threshold.** Its statistical choices are already recorded upstream. The threshold alone tells a reader how to recover the significance calls, including the case where no pair was called.
+- **Why power has no record.** Its results and optional resamples hold everything the stage produces. There are no power settings or significance threshold to save. The folder already identifies the stage.
 - **Alternative.** One `analysis.json` holding everything, rewritten by each stage.
 - **Why.**
-  - It keeps principle 3: no file is ever rewritten. The single record is the one file every stage would modify.
+  - It keeps principle 3. Rerunning a stage can replace its own outputs while leaving earlier files and `analysis.json` untouched.
   - sceptre's settings arrive stage by stage (`assign_grnas(method = ...)`, `run_qc(...)`) *(verified, both codebases)*, so they have a natural home.
-  - The record is a commit marker. A stage whose record is missing did not finish, whatever files exist.
   - The calibration check, power check and discovery analysis do not depend on one another's results *(verified, same rank in both codebases)*. A pipeline could run them at once, and they would race to rewrite a single record.
-- **Cost.** Up to six small files instead of one. Reading all settings means reading several.
-- **A folder per stage** *(Decided)*. Each stage's record and tables are together in a folder named for the stage. The alternative is records in one folder (`stages/`) and tables grouped by kind (`pairs/`, `pair_qc/`, `results/`, `fits/`), with stage ownership recorded only inside the records.
+- **Cost.** Up to five stage records. Reading all settings means reading several.
+- **A folder per stage** *(Decided)*. Each stage's outputs and any record are together in a folder named for the stage. The alternative is records in one folder (`stages/`) and tables grouped by kind (`pairs/`, `pair_qc/`, `results/`, `cache/`), with stage ownership recorded only inside the records.
   - *Grouping by kind mixes two organising ideas*, and uses two vocabularies for one three-way split: pair sets named by pair type and results by stage, so `pairs/positive_control` goes with `results/power`.
   - *Parallel testing stages write into separate folders*, which suits a pipeline.
   - *Cost.* Results are in three folders, not one `results/` folder.
   - *One name chosen with care:* the QC verdicts are `discovery_pair_qc.parquet` and `positive_control_pair_qc.parquet`, not `discovery_pairs.parquet`, so that a file copied out of its folder is not mistaken for the pairs-to-test table of `set_analysis_parameters/`.
 - **Stage names.** `set_analysis_parameters`, `assign_grnas`, `run_qc`, `run_calibration_check`, `run_power_check`, `run_discovery_analysis`: the stage names used in the book and Nextflow.
-- **`provenance.language` is free text** *(Adopted)*. The two libraries here write `R` and `Python`. A list of allowed values would shut out a third implementation.
+- **Why the folder names the stage.** Repeating the name in the record gives two places that can disagree. The folder selects the schema directly. For example, an assignment record in `run_qc/` fails validation because it lacks the required QC settings.
 - **IGVF.** Settings are spread over several places: a resolved run configuration (`full_run_config.json`), the resolved control regime (`inference_mode.json`), a list of covariate options in the file's `uns`, and per-step JSON files in the work folders. They describe one pipeline run. This format's stage records describe one analysis stage and are what a reader in either language needs to continue it.
 
 ### A3. What a stage record contains — *Adopted*
@@ -177,25 +179,30 @@ one rule, and no rounding between what a package computed and what it reads back
 
 - **Names inside settings.** A formula names covariates by the modality's name (`rna_n_umis`, A14), including the formula among the "mixture" assignment method's hyperparameters. What stays in role words: table columns (`response_id`, `grna_id`, `grna_target`) and setting names (`response_n_umis_range`, `response_n_nonzero_range`). A pair is a target and a response whatever was measured.
 - **`moi`** *(Decided)*. Whether a screen is treated as low or high multiplicity of infection selects an analysis's defaults: the control group, and what is done with cells that carry several gRNAs. The same data can reasonably be analysed either way, and real screens are not all one or the other. So it is a setting of the parameters record, and the data file has no such entry.
-- **Summaries** are small derived counts kept for display (cells removed by each rule). A reader must not need them.
+- **QC counts.** The required `cells_removed` object sits beside `settings` in `run_qc/record.json`. Its name describes the counts directly, so a grouping level would add no information.
 - **Not included.** R-only values: the design matrix's `assign` and `contrasts` attributes, table classes, and the old pipeline flags (`nuclear`, `nf_pipeline`, `integer_id`, `elements_to_analyze`).
 - **JSON rules.** UTF-8. Missing is `null`. No NaN or infinity. Each field's type is fixed by `SPEC.md` and its schemas; a reader does not infer integer-versus-double from how a number is printed. Doubles are written with 17 significant digits, so that the number read is the number written. *(measured)* With 15 digits, the stored significance threshold (A12) came back a hair smaller and misclassified the boundary pair.
 - **The resampling budget** (`B1`, `B2`, `B3`) is in the parameters record. QC and the calibration check reset `B3` when `resampling_approximation` is `no_approximation` *(verified, `R/s4_analysis_functs_1.R`, `R/s4_analysis_functs_2.R`)*, so their records carry `B3` too, and the value in force is that of the latest record carrying one (A3.5).
 - **IGVF.** The control group is recorded with the same two words, `complement` and `nt_cells` (`bin/inference_sceptre.R`). The formats agree.
 
-### A4. Which stages have run, and rerunning — *Adopted*
+### A4. Reading saved analyses — *Adopted*
 
-- **Decision.** A stage has run if and only if its record exists. To rerun a stage, a writer first deletes the records and files of that stage and of every later stage, then writes.
-- **Order.** parameters → assignment → qc → {calibration, power, discovery}. The last three are independent.
-- **Why.** The two codebases differ today. The fork clears later stages *(verified, `analysis/object.py`)*. R only marks them as not run and leaves their values in the object *(verified, `R/s4_helpers.R`)*. On disk, stale files beside a missing record would be read by a careless reader; deleting them makes the folder say exactly what is valid.
+An analysis can stop after QC, or include any combination of calibration, power
+and discovery. Each testing stage requires QC. The folder names tell readers
+which stages to expect. A missing required output makes the analysis invalid.
+For example, an empty power folder is invalid, while a power results table with
+zero rows is valid when there are no positive-control pairs.
+
+The format describes saved contents. A workflow decides how to handle work in
+progress, retries and crash recovery. Readers need no completion marker.
 
 ### A5. Checking stage outputs
 
-Readers discover each required output at its standard path and can read Parquet tables in parts. The final record marks completion. Independent row keys, such as the full screen cell axis for QC, also detect missing rows after a copy. An optional diagnostic can be absent. Its absence cannot establish whether the original writer produced it.
+Readers discover each required output at its standard path and can read Parquet tables in parts. Independent row keys, such as the full screen cell axis for QC, also detect missing rows after a copy. An optional diagnostic can be absent. Its absence cannot establish whether the original writer produced it.
 
 ### A6. Writing safely — *Adopted*
 
-A writer writes each file under a temporary name and renames it into place.
+The reference writers use temporary files and rename them into place.
 Parallel jobs each write their own part file into a table's folder. Public
 pysceptre's shard scripts already work this way *(verified,
 `scripts/run_trans_background.py`)*. In the Nextflow pipeline each stage writes
@@ -211,15 +218,12 @@ modify a file another job reads *(inferred from `main.nf` and the `bin/` scripts
 1. Parquet. Types as in [Types in tables and records](#types-in-tables-and-records).
 2. Rows sorted by the table's key, in byte order.
 3. Row groups of at most one million rows. *(measured)* R's Parquet writer defaults to 122,880 and takes the setting.
-4. A table is one `.parquet` file or a folder of part files with the same columns. Each part is sorted; parts from parallel jobs need not be sorted across each other.
+4. A table is one `.parquet` file or a directory of the same name containing Parquet parts with the same schema. Each part is sorted; parts from parallel jobs need not be sorted across each other.
 5. Cells, gRNAs and responses are named by identifier.
 6. A reader takes the columns it knows and ignores the rest.
 7. An identifier column may be plain text or dictionary-encoded.
 
-Two details that are **not** rules, because the libraries differ: R's writer
-marks a column without missing values as required and Python's marks every
-column optional *(measured)*; and any of snappy, zstd or gzip compression may
-be used. Readers handle all of these already.
+Parquet nullability and optional columns have different meanings. R’s writer marks a column without missing values as required and Python’s marks every column optional *(measured)*. The table definitions say which columns must exist. A7.9 permits uncompressed tables and snappy, zstd or gzip compression.
 
 Deferred to reader code, not the format: chunked reads, filtered reads.
 
@@ -229,11 +233,11 @@ A labelled cells-by-guides CSC matrix supports guide-wise access and preserves u
 
 The assignment method owns its flags. With maximum assignment, a cell can have a top-guide call and still fail the method’s dominance threshold. The guide calls stay in `X`. Every cell has a Boolean `obs["assignment_flagged"]`, so QC can combine assignment exclusions with its own criteria on restart.
 
-### A9. `run_qc/cells.parquet` — *Adopted*
+### A9. Cells retained and removed by QC — *Adopted*
 
-- **Columns.** `cell_id`, `in_use`. One row per cell. Key: `cell_id`.
+- **Retained cells.** `run_qc/cells.parquet` stores `cell_id` and `in_use` for every cell. This table determines which cells the analysis uses.
 - **No `n_grnas` column.** It is the number of ones in the cell’s row of the assignment matrix (principle 7).
-- **Flag.** sceptre records only how many cells each QC rule removed, not which rule removed which cell *(verified, `R/cellwise_qc_functs.R`)*. A `removed_by` column would be more useful and can be added later under A7.8.
+- **Removal counts.** `cells_removed` preserves sceptre’s `cell_removal_metrics` with the common `n_cells_rm_` prefix removed. The five reasons can overlap. In the low-MOI example the counts sum to 194 and `total` is 189 distinct cells. The counts alone cannot identify which rules excluded an individual cell. The QC plot needs these counts, and `in_use` cannot reconstruct the overlapping reasons. Every saved QC stage therefore includes all six counts. An analysis saved before QC needs none.
 - **IGVF.** Cells that fail QC are removed from the file; only the retained cells are stored, with aggregate before-and-after counts in `uns`. A second analysis with different QC then needs a second copy of the data. Here every cell stays in the data file and each analysis says which it used.
 
 ### A10. The pairs to test, and their QC — *Adopted*
@@ -254,7 +258,7 @@ SCEPTRE encodes a group as its non-targeting guide IDs joined by `&`. Reserving 
 
 ### A12. Results: `<stage>/results.parquet` — *Adopted*
 
-- **Decision.** Three tables, one per testing stage. Key: `grna_target`, `response_id` (and `grna_id` where A12.6 requires it). Columns as sceptre reports them, less what follows from others: `n_nonzero_trt`, `n_nonzero_cntrl`, `pass_qc`, `p_value`, `log_2_fold_change`, and, where sceptre produces them, `fold_change` and `se_fold_change`. The diagnostic columns sceptre writes at `output_amount = 2` (`stage`, `z_orig`, `xi`, `omega`, `alpha`) are optional, and other columns may follow (A7.8).
+- **Decision.** Three tables, one per testing stage. Key: `grna_target`, `response_id` (and `grna_id` where A12.6 requires it). Columns as sceptre reports them, less what follows from others: `n_nonzero_trt`, `n_nonzero_cntrl`, `pass_qc`, `p_value`, `log_2_fold_change`. The columns `fold_change` and `se_fold_change` are optional. The diagnostic columns sceptre writes at `output_amount = 2` (`stage`, `z_orig`, `xi`, `omega`, `alpha`) are optional, and other columns may follow (A7.8).
 - **`log_2_fold_change` is always stored** *(Decided)*.
   - It follows from `fold_change`, and principle 7 would leave it out. It is stored because rebuilding it does not give the same number everywhere: the last bit of a logarithm differs between platforms. On the example, 136 of 15,768 values rebuilt on Linux differ from those computed on macOS, by at most 3 parts in 10^16 *(measured)*; and `log2(x)` differs from `log(x) / log(2)`, sceptre's expression *(verified, `R/aux_functions.R`)*, in the last bit of about 30% of rows *(measured)*. Stored, the value a user sees is the one the writer computed, in both languages and on every platform.
   - Under the bonferroni strategy, sceptre's discovery and power results have no `fold_change` and no `se_fold_change`, only `log_2_fold_change` *(verified, `R/s4_analysis_functs_2.R`)*. So it is the one effect size every results table has, and the required one.
@@ -262,10 +266,10 @@ SCEPTRE encodes a group as its non-targeting guide IDs joined by `&`. Reserving 
   - **Rejected.** Storing it only where there is no `fold_change`, and having readers rebuild it: that needs a named expression, a tolerance and an equality test in every writer, to save 8 bytes a row. Storing only `log_2_fold_change`: the standard error sceptre reports is on the fold-change scale.
 - **Sorted by key, not by p-value.** Sorting by key lets parts be written independently and lets a reader find one target's rows. Packages sort by p-value when they hand the table to a user. This also removes a dependence on job order among tied rows *(inferred from `bin/process_association_analysis_results.R`)*.
 - **Size.** *(measured, synthetic, without `log_2_fold_change`, which adds 8 bytes)* 33 bytes per row, so about 11 GB at 339 million pairs. Reading two columns of 20 million rows takes 0.05 s in Python and 0.8 s in R; as 20 part files, 1.7 s in R.
-- **Resampled statistics** (the largest output setting, `output_amount = 3`) go in `<stage>/resamples.parquet`: the key columns and one list column, `z_null`. Today packages hold them as thousands of columns `z_null_1`, `z_null_2`, ..., padded with missing values *(verified, both codebases)*. *(measured)* Asked to keep them for the example's 1,406 pairs, the R build used here failed outright; the example keeps them for 40 pairs.
+- **Resampled statistics** (the largest output setting, `output_amount = 3`) go in `<stage>/resamples.parquet`: the key columns and one list column, `z_null`. Today packages hold them as thousands of columns `z_null_1`, `z_null_2`, ..., padded with missing values *(verified, both codebases)*. *(measured)* Asked to keep them for the example's 1,406 pairs, the R build used here failed outright; the overview therefore uses `with_resamples`, with 40 discovery pairs. Each pair that failed QC has an empty list in this example.
   - *Row groups of at most 10,000 rows* (A12.7) *(Decided)*. Software that wants one pair reads the pair's whole row group. *(measured, made-up tables, `scale-test/`)* With 499 statistics per pair and row groups of a million rows, reading one pair of a million takes 7 seconds and 11 GB of memory; with row groups of 10,000 rows it takes 0.1 seconds and 0.3 GB. Writing 10 million pairs needs 14 GB of memory with the large groups and 0.3 GB with the small ones.
   - *Kept as 64-bit numbers.* They take 4 GB per million pairs, and compression does not help; 32-bit numbers would halve that *(measured)*. They stay 64-bit because they are then exactly what the package computed.
-- **The `significant` column is not stored.** It depends on the whole table, so parallel jobs could not write it. The stage record stores `significance_threshold`, the largest p-value called significant (or `null` if none was), and a reader computes `significant` as `p_value <= threshold`. This is exact for every correction sceptre offers, because each calls significant exactly the pairs up to some p-value. *(measured)* It reproduces R's column for every pair of every example.
+- **The `significant` column is not stored.** It depends on the whole table, so parallel jobs could not write it. Calibration and discovery store `significance_threshold`, the largest p-value called significant (or `null` if none was), and a reader computes `significant` as `p_value <= threshold`. This is exact for every correction sceptre offers, because each calls significant exactly the pairs up to some p-value. *(measured)* It reproduces R's column for every pair of every example.
 - **Very small p-values.** A p-value below about 1e-308 becomes zero in a double. A `log_p_value` column can be added when a method needs it (A7.8); none does today.
 - **IGVF.** Two tables per scope, per guide and per element, which correspond to this format's singleton and union strategies. They differ from this format in four ways:
   - *Columns carry the method's name* (`sceptre_p_value`, `sceptre_log2_fc`, `sceptre_fc_se`), because one table holds two methods' results. Here an analysis is one method's, so the names are plain.
@@ -275,45 +279,14 @@ SCEPTRE encodes a group as its non-targeting guide IDs joined by `&`. Reserving 
 
   IGVF's working table format is Parquet with zstd, the same as here. Its per-row count of perturbed cells is a useful diagnostic that these tables do not carry; it is listed in [Fixed now, free to grow](#fixed-now-free-to-grow).
 
-### A13. The fit cache: `fits/response/` — *Decided (placement; where the identity lives), Adopted (details)*
+### A13. Response fits for the current analysis — *Decided*
 
-- **What it is.** A cache of fitted response models. A reader may ignore it, and deleting it changes no result beyond numerical tolerance.
-- **Columns.** `response_id`, `coefficients` (a list of doubles, in the order of the design's terms), `theta`. Key: `response_id`. This is what sceptre keeps for each response: one coefficient per column of the design matrix, and `theta`.
-- **Alternatives for the columns.**
-  - One row per coefficient, with the dispersion as the row whose term is missing: a trick.
-  - One column per term: a covariate named `theta` would collide, and the columns change with the formula.
-- **Outside the stages** *(Decided)*. A response fit depends on the data, the formula, the control group and which cells passed QC. All of that is fixed once the parameters and QC stages have run. Which testing stage happens to compute a fit first is an accident. Keeping fits in the folder of the stage that first made them would:
-  - delete still-valid fits when that stage was rerun;
-  - stop stages running in parallel from sharing them;
-  - name them after a stage that does not own them.
-
-- **How the cache works.**
-  - It is a folder of part files. Each job adds a part of its own and never modifies another's, which keeps "every file is written once" and uses the rule that a table may be a folder of parts.
-  - Two parts may hold the same response, when two parallel jobs fitted it. A reader takes either. So the rule that a key is unique does not hold across the parts of this table, and the specification says so.
-  - Fits are listed in no stage's record. What makes them valid is their **identity**: the dataset `id`, the formula, a hash of the identifiers of the cells in use, and the control group. Each part carries the identity of its own fits, inside the file (next point).
-  - The cache is deleted when the QC stage or an earlier one is rerun, and kept when a testing stage is rerun. *(measured)* Both libraries do this, and a conformance case covers it. Because each part carries its own identity, deleting is housekeeping (SHOULD): correctness does not depend on it. It is kept because a plain read of the whole folder would otherwise mix old parts with current ones.
-- **The identity is inside each part** *(Decided)*. It is JSON text under the key `sceptre_fit_identity` in the Parquet file's own key-value metadata. There is no `identity.json`, neither in the folder nor beside it; the folder holds part files and nothing else.
-  - **Why.** The identity exists to stop a fit being reused when it was computed for other cells, another formula or another control group. If that check passes wrongly, the result is wrong p-values with no error. With a separate file, the check reads one file and trusts that it describes the others, and they can come apart: QC rerun with the clearing interrupted; a job adding parts without checking the file; two parallel jobs both finding a stale cache and both clearing and rewriting it. Each is unlikely, and the failure is silent. With the identity inside each part there is nothing to keep in step, a stale part is harmless, and no file is shared between writers, which fits "every file is written once". No writer has to write a shared record or verify one.
-  - **Why the other tables do not need this.** A stage finishes. Its record, written last, marks the stage as complete, and rerunning the stage deletes the folder first. A record written last cannot work for something open-ended that jobs keep adding to. That structural difference is the whole reason the cache is treated differently.
-  - **Alternatives.** A record file inside the folder (`fits/response/identity.json`), or beside it (`fits/response.json`). Both leave one file describing many, which is the weakness above; the first also breaks folder readers, as measured next.
-  - **Evidence** *(measured; the first and third lines are repeated in the suite on every run)*:
-    - A JSON file inside a folder of parts: `pyarrow.dataset`, `pyarrow.parquet.read_table`, `pandas.read_parquet`, R's `arrow::open_dataset`, `polars.scan_parquet` on the folder and duckdb's `read_parquet('folder/*')` all fail. Only an explicit `*.parquet` pattern works.
-    - The same file named `_identity.json`: the Arrow family ignores it and works; polars and duckdb still fail. So an underscore is not enough.
-    - Parts only: everything works. All six readers open the cache folder of every example directly.
-    - Both directions across languages, with the libraries already in use: pyarrow writes the key and nanoparquet reads it; nanoparquet writes it and pyarrow reads it. Arrow adds a key of its own, `ARROW:schema`, which is ignored. duckdb and R's arrow show the key too.
-  - **Costs.**
-    - It cannot be read with a text editor, so the validators show it, and `fit_parts()` in both libraries returns it.
-    - It is a mechanism the format uses nowhere else.
-    - A tool that rewrites a part may drop the metadata. The part is then ignored, which is the safe direction. *(measured)* pyarrow's `read_table` exposes only the metadata that Arrow's own schema record holds, so a part written by R, read and written back with pyarrow, loses the key unless the code copies it from the file's metadata. A reader must take the key from the file's metadata, not from the table.
-  - **Parts that are not the analysis's are not reported.** A part with another identity is legal and unused, so the validators say nothing about it. They do report a part with no identity, or one that does not conform, and anything in the folder that is not a part file.
-  - **One limit of reading the folder alone.** Three of the four identity fields can be read from the analysis folder. The fourth, the hash of the cells in use, needs the data file's order of cells. So a reader given only the folder returns the fits made for the analysis's parameters when all such parts agree on the cells, and nothing when they do not (parts left by an earlier QC beside current ones). A reader that has the data file gives the full identity and gets exactly its parts. Both libraries work this way.
-  - *(not verified)* GeoParquet is believed to keep its metadata the same way, as JSON under one key.
-- **When a cached fit is reused.** Only from a part whose identity equals, field by field, what the reader would use itself. Identities are compared as parsed values, with white space in the formula ignored. The identity does not name the language that made a fit, and parts may come from several languages.
-- **It is the part of the layout a new reader is most likely to misunderstand**, because it looks like a seventh stage and is not: no record, it fills gradually, and it is cleared at a different moment. The specification says so at the head of its section.
-- **Room for gRNA fits** *(Decided)*. These will be wanted eventually, and this version must not step on them. The folder is named for its kind, `fits/response/`, and `fits/grna/` is reserved. The two would not be one table with a kind column: they have different keys (a response, against a target or a gRNA depending on the strategy), different columns (no dispersion for a gRNA fit) and different dependencies. A gRNA fit would also depend on the assignments, so its cache would be cleared when assignment is rerun *(inferred from how conditional resampling works, not read in the code; to verify before the folder is specified)*.
-- **`response` is unambiguous** because an analysis names one response modality (A1). The folder is not named for the modality (`fits/rna/`), which would put a user-chosen name beside the reserved `grna`.
-- **Few parts, and merging** (A13.4, A13.8) *(Decided)*. *(measured, made-up tables, `scale-test/`)* Reading the cache costs about 9 milliseconds for each part file, whether or not the file was read just before: 20,000 fits take 0.03 seconds in one part and a minute and a half in 10,000 parts. So a job writes one part for all its fits, and a writer that knows no job is still adding to the cache may merge the parts of one identity into one. A part is still never edited: merging writes a new part and deletes the old ones.
-- **Not adopted.** Public pysceptre's cache also keys on library versions and CPU features, for bit-exact reuse *(verified, `pipeline/fingerprint.py`)*. That is stricter than a cross-language cache needs.
+- **Decision.** `cache/response_fits.parquet` is an optional table with `response_id`, `coefficients` in design-column order and `theta`. Missing fits can be recomputed. Testing stages can run in any order, so the cache sits outside their folders.
+- **Which fits can be shared.** With complement controls, all three tests fit a response on all retained cells. With non-targeting controls, calibration fits the response on just the retained non-targeting cells. Power and discovery then fit group-specific models, which cannot be keyed by response alone.
+- **Why clear the cache.** The same formula can be evaluated on different covariate values. Changing assignments can change non-targeting membership even when the same cells pass QC. Formula text and a digest of retained cell IDs miss those changes. Writers clear the cache before replacing upstream inputs and stop if removal fails. Rerunning a test preserves existing fits.
+- **Responsibility for reuse.** A writer saves only compatible models fitted on the current cells. A reader unsure of compatibility can recompute them. The validator checks the table, duplicate rows and coefficient count. It cannot infer the fitting data from the coefficients.
+- **Parallel work.** Workers on one fixed analysis add independent parts. Two jobs may fit the same response, in which case the rows must agree up to rounding. The workflow keeps older jobs away from replacement inputs. Without that isolation, an old worker could publish a stale fit after clearing. The format has no generation identifiers or sidecar files.
+- **Cost.** The scale experiment showed substantial overhead from opening thousands of small files. A job can write its fits together and a single writer can merge parts after all jobs finish. The name `cache/grna_fits.parquet` is reserved for possible future use.
 
 ### A14. The design matrix — *Decided*
 
@@ -327,6 +300,7 @@ SCEPTRE encodes a group as its non-targeting guide IDs joined by `&`. Reserving 
 - **Evidence.** *(measured)* On the example, R's `model.matrix()` and pysceptre's `model_matrix()` give bitwise-equal matrices on one machine.
 - **Covariates the analysis brings: `set_analysis_parameters/cell_covariates.parquet`** *(Decided)*.
   - *What it is for.* The data file holds data and nothing a method computed from it. A covariate such as a cell-cycle score, a cluster or a cell-type label is such a value, so it is stored with the analysis that uses it: one row per cell, one column per covariate. The same table carries `rna_n_umis` and the other count summaries when the data file does not store them, since the data file format leaves them optional and a data file is written once.
+  - *Worked example.* The overview uses the high-MOI `with_resamples` analysis. Both it and `left_sided` add only a synthetic `cell_cycle` phase label alongside `cell_id`. The label repeats G1, S and G2M in screen order. The fitted formula uses batch and four count summaries from the screen and leaves the phase label unused. The separate `covariates_brought_by_the_analysis` case tests a screen that omits those summaries.
   - *One source for each name* (A14.7, A14.8). A formula names a covariate of the data file or one of this table, never one that both provide. The validators check, against the data file, that every covariate of the formula is found.
   - *Types.* A number or text. Parquet text has no level order, so the levels of a text covariate are its distinct values in byte order (A14.9); a covariate that needs another baseline is recoded before it is stored.
   - *What sceptre does today.* `import_data()` takes `extra_covariates` and keeps them with the data *(verified, `R/check_functions.R`)*. Under this format, covariates that a user passes to an analysis are stored in this table, and the data file keeps the ones it was written with.
@@ -348,7 +322,7 @@ writers already do the file side of each.
 | Python writer | Turn off `nullable-string-array`; write 32-bit counts (scipy already gives the index type) | D7, D4 |
 | R sceptre | Check at import that counts are integers | D4 |
 | Both | Convert text and true/false covariates to categoricals at import | D7 |
-| Both | Keep control-group membership as data instead of splitting names on `&` | A11 |
+| Both | In analyses with calibration results, reject non-targeting guide IDs containing `&` so readers can split calibration group names unambiguously | A11 |
 | Both | Sort results by p-value when returning them, not when storing them | A12 |
 | Both | Hold resampled statistics as one list per pair, not thousands of columns | A12 |
 | R sceptre | Clear later stages' values when a stage is rerun, not only their flags | A4 |
@@ -377,7 +351,7 @@ facts about IGVF and pertpy come from.
 | Control group | `complement` or `nt_cells` |
 | Two levels of testing | Per element and per guide there; union and singleton here |
 | Result tables | Parquet with zstd as the working format |
-| Continuing an analysis | The parent data is never overwritten, and a hash ties the continuation to it |
+| Continuing an analysis | The parent data stays unchanged and the continuation identifies it |
 
 **Where they differ**
 
@@ -388,7 +362,7 @@ facts about IGVF and pertpy come from.
 | Assignments | 0/1 matrix layer in the data file | Sparse 0/1 matrix in `assign_grnas/assignments.h5ad` | Each analysis can keep its own assignments for the same screen | A8 |
 | MOI | `high` or `low`, in the data file | `high` or `low`, in the analysis's parameters | This format: it selects an analysis's defaults, and one dataset can be analysed either way | D10, A3 |
 | Results | Three copies; method-prefixed columns; annotations in every row; adjusted p-values stored | One copy; keys and results only | This format: nothing stored twice | A12 |
-| Settings | Several run-level files | One record per stage | This format, for continuing an analysis | A2 |
+| Settings | Several run-level files | Records for the four stages with settings | This format, for continuing an analysis | A2 |
 | Link to the data | SHA-256 of the whole file | Dataset ID | Mixed: IGVF's catches in-place edits; this format's survives recompression and is fast | A1 |
 | Names | `guide_id`, `gene_id`, `intended_target_name` | `grna_id`, `response_id`, `grna_target` | Neither is a standard. An importer maps one to the other | A3 |
 
@@ -417,7 +391,7 @@ is base 2 but does not say so.
 
 | Kind | What |
 |---|---|
-| Structure | One record per stage; tables keyed by identifier; a folder per stage |
+| Structure | Tables keyed by identifier and one folder per saved stage |
 | Names | The table and column names in [The analysis folder](#the-analysis-folder) and [The tables](#the-tables); the stage names; the covariate prefix rule (A14) |
 | Removals | A column or file that readers rely on cannot be taken away |
 
@@ -441,14 +415,14 @@ reader can safely ignore it, **major** if it could misread the file.
 | Which kinds of control the calibration stage used, where the data file records `grna_type` | Calibration record | Today every gRNA whose target is `non-targeting` is a control, of whichever kind. Using only some kinds is a choice no package offers yet | minor |
 | An optional checksum for verifying a screen’s identifiers or contents | `analysis.json`, alongside the dataset ID | Could detect edits made by tools that preserve the dataset ID. Including the counts would require reading the matrices. | minor |
 | A check that a rebuilt design matrix is the writer's | Parameters record | A hash of exact values is not portable (A14). A hash of the covariates before any arithmetic would be | minor |
-| A small stamp in every stage table's Parquet metadata: format version, dataset `id`, stage, table name | Key-value metadata of each table file, as the fit cache's parts carry their identity (A13) | A convenience, not needed for correctness: a results file copied out of its folder would identify itself, and a validator could confirm each file belongs. It is a second copy of facts the stage record holds, so the two would have to be kept in agreement. | minor: an old reader ignores the metadata |
+| A small stamp in every stage table's Parquet metadata: format version, `dataset_id`, stage, table name | Key-value metadata of each table file | A convenience, not needed for correctness: a results file copied out of its folder would identify itself, and a validator could confirm each file belongs. It duplicates information in `analysis.json` and the table path, so those copies would have to agree. | minor: an old reader ignores the metadata |
 | Why each cell was removed (`removed_by`) | `run_qc/cells.parquet` | sceptre does not record it (A9) | minor |
 | An assignment score (posterior probability or p-value) | a future assignment H5AD layer | Depends on the assignment method | minor |
 | Per-gRNA values an assignment method computes, such as fitted thresholds | A new optional table of the assignment stage, keyed by `grna_id` | They are computed by an analysis, so they are not data and not settings. Nothing needs them now: sceptre's thresholding uses one threshold, stored as a setting | minor |
 | `log_p_value`, for p-values below a double's range | Results tables | No method needs it today | minor |
 | A per-pair count of the cells carrying the perturbation | Results tables | sceptre does not report it | minor |
 | A SHA-256 per file, and one of the data file | Stage records, `analysis.json` | For those who want IGVF's stronger integrity check | minor |
-| Cached fits of the gRNA models | `fits/grna/`, a reserved folder | Not needed yet; its key, columns and clearing rule differ from the response cache's (A13) | minor |
+| Possible future gRNA model fits | `cache/grna_fits.parquet` (reserved name only) | This draft defines no gRNA cache. A future table would need its own key, columns and invalidation rules. | minor |
 | Two measured modalities tested in one analysis | Analysis folder | No dataset needs it yet | major: it changes what `response_modality` means |
 
 ### Suggested changes to what the packages produce
@@ -463,12 +437,12 @@ rationale](../perturb-seq-data-format/RATIONALE.md#suggested-changes-to-what-the
 |---|---|---|
 | Bonferroni results carry `fold_change` and `se_fold_change` of the reported gRNA, like the other strategies | Results tables with `log_2_fold_change` and no `fold_change` (A12) | `R/s4_analysis_functs_2.R` keeps only the log2 value |
 | One expression for `log_2_fold_change` everywhere | A last-bit difference waiting to happen: pysceptre has `np.log2(fc)` in `pipeline/analysis_result.py` and `log(fc)/log(2)` in `pipeline/result_fields.py` | *(verified)* |
-| Keep control-group membership as data | Writers splitting group names on `&`; the ban on `&` in gRNA identifiers (A11) | Both codebases split names |
-| Record which QC rule removed each cell | The summaries-only QC record (A9) | `R/cellwise_qc_functs.R` |
+| Track calibration group members explicitly inside each package | Splitting names during computation. The file format would still use `&` to join non-targeting guide IDs (A11). | Both codebases split names |
+| Record which QC rule removed each cell | The need to store aggregate QC counts separately (A9) | `R/cellwise_qc_functs.R` |
 | Hold resampled statistics as one list per pair | Thousands of padded columns; the failure when keeping them for 1,406 pairs (A12) | *(measured)* |
 | Sort results by p-value when showing them, not when storing them | Order depending on job order among ties (A12) | *(inferred)* |
 | Clear later stages' values when a stage is rerun | Stale values behind a "not run" flag in R (A4) | `R/s4_helpers.R` |
-| Resolve a dataset's `id` to a location from the user's configuration (a search path or a small registry) | Passing the data file's path by hand every time (A1) | Not built |
+| Resolve a `dataset_id` to a location from the user's configuration (a search path or a small registry) | Passing the data file's path by hand every time (A1) | Not built |
 | Accept modality-name covariates (`rna_n_umis`), keeping `response_n_umis` as an alias; add a response-modality argument and a modality name at import | The translation layer in the readers and writers (A1, A14) | — |
 | Let pysceptre's formula parser take covariate names with dots | An alias where pysceptre reads the file; a pysceptre analysis with such a covariate fails today (A14) | *(measured)* `model_matrix` raises on `S.Score` |
 | Combine a vector's gRNAs in the assignment stage, not at import: a setting in the assignment record, and an assignment table that names the unit assigned | Summing at import, which a written-once data file of per-gRNA counts cannot hold (A8) | sceptre sums within a vector in `import_data()` |
@@ -488,19 +462,14 @@ the code lives. This section gives what is particular to analyses.
 | Piece | Where | What it is for |
 |---|---|---|
 | The rules | `SPEC.md` | Numbered statements, each a file rule, a behaviour rule or guidance, with a scope, a glossary and the library versions it is defined against. A validator's report cites them (`A12.2`) |
-| The introduction | `overview.qmd` | One page: the principles, the main choices with their reasons in short, an example analysis folder, how an analysis is read and written, and how the format is checked |
+| The introduction | `overview.qmd` | The interactive example, code and checks for the Overview, Reading and writing, and Validation pages |
 | The reasons | this document | Why each rule is what it is |
 | Table definitions | `spec/tables.json` | Every table's stage, key, columns and types. Both prototype libraries and both validators read this one file, so the two languages cannot drift apart |
-| Record schemas | `spec/analysis.schema.json`, `spec/stage.schema.json`, `spec/fits.schema.json` | JSON Schemas (draft 7) for `analysis.json`, the six stage records, and the identity each part of the fit cache carries |
+| Record schemas | `spec/analysis.schema.json`, `spec/stage.schema.json` | JSON Schemas (draft 7) for `analysis.json` and the five stage records |
 | Conformance files | `conformance/`, built by `verify/make_conformance.py` | Conforming and deliberately invalid analysis folders, with the rules a validator must report. Each names its data file, which is among the data file format's files |
 | Validator | `validate_analysis()` in `format/sceptre_analysis.R` and `format/sceptre_analysis.py` | Checks an analysis folder, with its data file when one is given, without building a package object, and reports every problem, not only the first |
 
-**What the specification leaves out.** It fixes the form of results and not
-their meaning: what a p-value tests is defined by sceptre's method
-documentation. Left for later: each result column's meaning, tighter wording
-of individual rules, schemas for method-specific settings (an assignment
-method's `hyperparameters` is any JSON object), and an implementation by
-someone who has only the specification.
+**Scope.** The specification fixes the structure of results. The Overview explains the fields, and sceptre’s method documentation defines what each p-value tests. Method-specific schemas for assignment `hyperparameters` and an independent implementation remain future work.
 
 ### What counts as evidence
 
@@ -509,7 +478,7 @@ Beyond the points in the data file format's rationale:
 1. **Whether sceptre and pysceptre compute the same thing from the same files
    is not the format's job.** That is parity between the packages. The
    format's part is to make the comparison possible: it records the formula,
-   the settings and the writer. Cross-language tests compare the expanded columns and values.
+   the settings and the software that created the analysis. Cross-language tests compare the expanded columns and values.
 2. **Sufficiency is the format's job, and needs a package.** Whether the files
    hold everything an analysis needs can only be tested by rebuilding a
    package's object from them.
@@ -522,38 +491,28 @@ Beyond the points in the data file format's rationale:
 
 **The verification suite** (`verify/run.sh`) loads neither sceptre nor
 pysceptre and runs on the committed files with standard libraries only.
-*(measured, on macOS, Linux and Windows)* Each group of checks runs in R and in
-Python, all passing. The checks that need sceptre are a separate suite,
+The GitHub workflow runs the suite on macOS, Linux and Windows. Each group runs in R and Python. The checks that need sceptre are a separate suite,
 `sceptre-suite/run.sh` (Appendix B):
 
-- the validators on the conformance set. Both validators accept the conforming analyses and report the rules listed in `conformance/cases.json` for the invalid ones. Reordering the cell axis breaks A8.1. A missing per-cell assignment flag breaks A8.2. One more is checked with no file: A7.3 (row groups of at
-  most a million rows), because the file would be large;
+- the validators on the conformance set. Both validators accept the conforming analyses and report the rules listed in `conformance/cases.json` for the invalid ones. Reordering the cell axis breaks A8.1. A missing per-cell assignment flag breaks A8.2. The validators also check row group limits without dedicated invalid fixtures (A7.3 and A12.7). The writer tests check the tighter limit for resamples on generated tables.
 - two writers on seeded random content, a data file and an analysis of it,
   compared array by array and with the source;
 - readers written elsewhere, on the tables: pandas, polars, duckdb, arrow;
 - an encoding matrix for the tables: each kind of column written by each
-  language's standard Parquet library and read by the other's. The overview counts supported round trips. The suite also records how readers handle excluded encodings for maintainers reviewing a restriction;
-- what a writer does beyond producing a conforming analysis: a stage written
-  again leaves nothing of its first attempt;
+  language's standard Parquet library and read by the other's. The Validation page counts supported round trips. The suite also records how readers handle excluded encodings for maintainers reviewing a restriction;
+- how writers preserve `analysis.json` across stage writes and reruns, reject incompatible settings and missing QC counts, read power results in parts and invalidate the cache on upstream changes.
 - what a reader derives from the files, against values sceptre computed,
   stored beside the examples.
 
-**The overview** (`overview.qmd`, published at <https://katsevich-lab.github.io/sceptre-hub/file-formats/sceptre-analysis-format/overview.html>) is the
-introduction, not a check: it shows one analysis as an annotated tree, with
-descriptions read from `spec/`, and reports what the verification suite found
-when it was rendered. It renders R and Python in one process *(measured,
+**The [Overview](https://katsevich-lab.github.io/sceptre-hub/file-formats/index.html#analysis)** shows the example as an interactive tree.
+The same source (`overview.qmd`) supplies the code on [Reading and writing](https://katsevich-lab.github.io/sceptre-hub/file-formats/reading-and-writing.html#analysis)
+and the verification results on [Validation](https://katsevich-lab.github.io/sceptre-hub/file-formats/validation.html#analysis). It renders R and Python in one process *(measured,
 macOS only)*. R's arrow and Python's pyarrow cannot both be loaded in that
 process, so its R side reads Parquet with nanoparquet.
 
-**What these cannot show.**
+**Scope of the checks.** The separate sceptre suite repeats the object reconstruction and rerun checks with sceptre 0.99.1 (Appendix B). Neither suite establishes statistical validity or agreement between analysis packages.
 
-- *Sufficiency.* Appendix B records how it was checked, with sceptre 0.99.1.
-  Nothing here repeats that check, so a change to the format is covered only
-  when the packages test it.
-- *Anything about results.*
-
-**The example files are fixed.** Nothing here regenerates them, because doing
-so needs sceptre (Appendix C).
+**The example files are fixed.** Both suites check committed examples. The sceptre suite also writes fresh analyses for comparison in a separate location (Appendix C).
 
 ### How adoption would go
 
@@ -627,14 +586,13 @@ data file format's code; `example/` holds analyses in the format.
 analyses, a `sceptre_object` produced by sceptre 0.99.1 was written to files
 and rebuilt from them. The code that does so is in `sceptre-suite/`: it reads
 the object's internal slots, so it works with that version of sceptre only.
-`sceptre-suite/run.sh` runs these checks, and they run on every change, on a
-machine of their own in the format's GitHub workflow:
+`sceptre-suite/run.sh` runs these checks locally and in a separate Linux job in the analysis workflow.
 
 | What | Result |
 |---|---|
 | sceptre object written to files, then validated | Conforms, for all eight |
 | sceptre object rebuilt from the data file and the analysis folder: the data through `import_data()`, the parameters through `set_analysis_parameters()` from the recorded settings, the rest from the tables | Every slot the format stores comes back identical, or identical up to row order or integer-versus-double storage of a whole number. `cells_w_zero_or_twoplus_grnas` comes back as the same set of cells in a different order |
-| Slots the format does not store | `M_matrix` and `n_nonzero_tot_vector`, intermediates that sceptre recomputes; they are not rebuilt |
+| Derived QC arrays | The adapter recomputes `M_matrix` and `n_nonzero_tot_vector` from the data, retained cells and guide assignments for calibration reruns. |
 | sceptre run again and its objects written to files | Equal to the committed examples, with numbers compared to a relative tolerance of 10^-8 |
 | The whole pipeline rerun from only the data file and the settings recorded in the files | Calibration, power and discovery results equal the original's (every p-value identical for the 1,406 discovery pairs of `left_sided`), apart from the order of tied rows, which follows the order the pairs were given in and which the format does not keep (A10.1) |
 
@@ -651,9 +609,7 @@ tested, not open choices:
 - Refused with a message: a formula outside the additive subset.
 - The packages call the response modality `response`; a package's reader and
   writer translate.
-- The tables of an analysis were measured at real size with made-up content,
-  and the suite passes on Linux as on macOS. Not tested: a real analysis at
-  scale, and methods other than those in the examples.
+- Scale measurements use synthetic tables. They do not cover a full analysis at scale or methods outside the examples.
 
 ## Appendix C. The examples
 

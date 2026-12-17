@@ -72,24 +72,6 @@
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_python.h5mu"
   },
   {
-    "name": "valid/analyses/data_file_at_a_url",
-    "kind": "analysis",
-    "path": "conformance/valid/analyses/data_file_at_a_url",
-    "expect": [],
-    "conforms": true,
-    "what": "The hint to the data file is a URL",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
-  },
-  {
-    "name": "valid/analyses/data_file_beside_the_analysis",
-    "kind": "analysis",
-    "path": "conformance/valid/analyses/data_file_beside_the_analysis",
-    "expect": [],
-    "conforms": true,
-    "what": "The hint to the data file is a relative path",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
-  },
-  {
     "name": "valid/analyses/assignment_wide_indices",
     "kind": "analysis",
     "path": "conformance/valid/analyses/assignment_wide_indices",
@@ -113,57 +95,8 @@
     "path": "conformance/valid/analyses/fits_from_two_jobs",
     "expect": [],
     "conforms": true,
-    "what": "The fit cache was filled by two jobs, and one response is in both parts",
+    "what": "Two jobs saved equivalent fits for one shared response",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
-  },
-  {
-    "name": "valid/analyses/fits_formula_spaced_differently",
-    "kind": "analysis",
-    "path": "conformance/valid/analyses/fits_formula_spaced_differently",
-    "expect": [],
-    "conforms": true,
-    "what": "A part of the fit cache records the analysis's formula with other spacing; its fits are used",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
-    "fits_used": true
-  },
-  {
-    "name": "valid/analyses/fits_made_for_another_control_group",
-    "kind": "analysis",
-    "path": "conformance/valid/analyses/fits_made_for_another_control_group",
-    "expect": [],
-    "conforms": true,
-    "what": "The one part of the fit cache was made for a control group other than the analysis's: allowed, and a reader takes no fit from it",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
-    "fits_used": false
-  },
-  {
-    "name": "valid/analyses/stale_part_beside_a_current_one",
-    "kind": "analysis",
-    "path": "conformance/valid/analyses/stale_part_beside_a_current_one",
-    "expect": [],
-    "conforms": true,
-    "what": "Beside the current part is one left by an earlier QC, made for other cells: allowed, and a reader given the current identity reads the current part only",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
-    "fits_for": {
-      "identity": {
-        "cells_in_use_sha256": "d6040e7cdff5a1918e3869873f780155e192eab3e824d3e6662defe383852231",
-        "control_group": "complement",
-        "formula": "~log(rna_n_nonzero) + log(rna_n_umis) + log(grna_n_nonzero) + log(grna_n_umis) + batch",
-        "screen_id": "b907fd1b151fd398b78ff993ae9e86d6"
-      },
-      "rows": 98
-    },
-    "linked_fit_hash": "d6040e7cdff5a1918e3869873f780155e192eab3e824d3e6662defe383852231"
-  },
-  {
-    "name": "valid/analyses/fits_made_for_other_qc_cells",
-    "kind": "analysis",
-    "path": "conformance/valid/analyses/fits_made_for_other_qc_cells",
-    "expect": [],
-    "conforms": true,
-    "what": "Only an earlier QC's fits remain. The reader supplied with the screen skips them.",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
-    "linked_fit_hash": null
   },
   {
     "name": "valid/analyses/testing_stage_cleared_fits_kept",
@@ -172,15 +105,6 @@
     "expect": [],
     "conforms": true,
     "what": "The calibration stage was cleared for a rerun; the fit cache remains",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
-  },
-  {
-    "name": "valid/analyses/stage_written_in_another_language",
-    "kind": "analysis",
-    "path": "conformance/valid/analyses/stage_written_in_another_language",
-    "expect": [],
-    "conforms": true,
-    "what": "A stage written by an implementation in a third language",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
   },
   {
@@ -202,6 +126,66 @@
     "conforms": false,
     "what": "`analysis.json` is missing",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+  },
+  {
+    "name": "invalid/analyses/no_analysis_format",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/no_analysis_format",
+    "expect": [
+      "A1.1"
+    ],
+    "conforms": false,
+    "what": "The new analysis lacks `analysis_format`",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
+  },
+  {
+    "name": "invalid/analyses/no_software",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/no_software",
+    "expect": [
+      "A1.1"
+    ],
+    "conforms": false,
+    "what": "The new analysis lacks `software`",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
+  },
+  {
+    "name": "invalid/analyses/no_software_version",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/no_software_version",
+    "expect": [
+      "A1.1"
+    ],
+    "conforms": false,
+    "what": "The new analysis lacks `software_version`",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
+  },
+  {
+    "name": "invalid/analyses/no_dataset_id",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/no_dataset_id",
+    "expect": [
+      "A1.1"
+    ],
+    "conforms": false,
+    "what": "The new analysis lacks `dataset_id`",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
+  },
+  {
+    "name": "invalid/analyses/empty_dataset_id",
+    "kind": "analysis",
+    "path": "conformance/invalid/analyses/empty_dataset_id",
+    "expect": [
+      "A1.1"
+    ],
+    "conforms": false,
+    "what": "The dataset ID is empty",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
   },
   {
     "name": "invalid/analyses/no_response_modality",
@@ -234,7 +218,8 @@
     ],
     "conforms": false,
     "what": "The response modality is `protein`, which the data file does not have",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
   },
   {
     "name": "valid/analyses/covariates_brought_by_the_analysis",
@@ -242,7 +227,7 @@
     "path": "conformance/valid/analyses/covariates_brought_by_the_analysis",
     "expect": [],
     "conforms": true,
-    "what": "The data file stores no count summaries; the analysis brings them, and a computed label, in its own covariate table",
+    "what": "The data file stores no count summaries; the analysis brings them, and a synthetic cell-cycle phase label, in its own covariate table",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_without_count_summaries.h5mu"
   },
   {
@@ -298,18 +283,8 @@
     ],
     "conforms": false,
     "what": "The analysis's format version is 9.0",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
-  },
-  {
-    "name": "invalid/analyses/absolute_path_to_the_data",
-    "kind": "analysis",
-    "path": "conformance/invalid/analyses/absolute_path_to_the_data",
-    "expect": [
-      "A1.4"
-    ],
-    "conforms": false,
-    "what": "The hint to the data file is an absolute local path",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
   },
   {
     "name": "invalid/analyses/another_dataset",
@@ -319,7 +294,7 @@
       "A1.2"
     ],
     "conforms": false,
-    "what": "The dataset identifier is that of another data file; the parts of the fit cache are then another dataset's, which is allowed and unused",
+    "what": "The dataset identifier is that of another data file",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
     "reader_refuses": true
   },
@@ -331,7 +306,7 @@
       "A2.1"
     ],
     "conforms": false,
-    "what": "The record in `run_discovery_analysis/` says it is the record of the power stage",
+    "what": "The QC folder contains the assignment record",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
     "reader_refuses": true
   },
@@ -439,12 +414,12 @@
     "kind": "analysis",
     "path": "conformance/invalid/analyses/stage_without_its_predecessor",
     "expect": [
-      "A2.2",
-      "A4.1"
+      "A2.2"
     ],
     "conforms": false,
-    "what": "The assignment record is missing while later stages remain",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+    "what": "The assignment folder is missing while later stages remain",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
   },
   {
     "name": "invalid/analyses/listed_file_missing",
@@ -454,8 +429,9 @@
       "A5.1"
     ],
     "conforms": false,
-    "what": "A table that a record lists is not in the folder",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+    "what": "Power has resamples but no required results",
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
   },
   {
     "name": "invalid/analyses/table_truncated",
@@ -473,11 +449,12 @@
     "kind": "analysis",
     "path": "conformance/invalid/analyses/stale_results",
     "expect": [
-      "A4.1"
+      "A2.1"
     ],
     "conforms": false,
     "what": "The discovery record is gone and its results table remains",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
+    "reader_refuses": true
   },
   {
     "name": "invalid/analyses/column_missing",
@@ -661,50 +638,39 @@
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
   },
   {
-    "name": "invalid/analyses/fit_part_without_identity",
+    "name": "invalid/analyses/conflicting_fits",
     "kind": "analysis",
-    "path": "conformance/invalid/analyses/fit_part_without_identity",
+    "path": "conformance/invalid/analyses/conflicting_fits",
     "expect": [
-      "A13.1"
+      "A13.4"
     ],
     "conforms": false,
-    "what": "A part of the fit cache does not say how its fits were made, as after a tool rewrote it; a reader takes no fit from it",
+    "what": "Two parts give a response different fits",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
-    "fits_used": false
+    "reader_refuses": true
   },
   {
-    "name": "invalid/analyses/fit_identity_incomplete",
+    "name": "invalid/analyses/extra_file_in_fit_cache",
     "kind": "analysis",
-    "path": "conformance/invalid/analyses/fit_identity_incomplete",
+    "path": "conformance/invalid/analyses/extra_file_in_fit_cache",
     "expect": [
       "A13.1"
     ],
     "conforms": false,
-    "what": "The identity inside a part of the fit cache lacks `cells_in_use_sha256`",
+    "what": "A partitioned cache contains a non-Parquet file",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
   },
   {
-    "name": "invalid/analyses/fit_identity_not_json",
+    "name": "invalid/analyses/missing_discovery_threshold",
     "kind": "analysis",
-    "path": "conformance/invalid/analyses/fit_identity_not_json",
+    "path": "conformance/invalid/analyses/missing_discovery_threshold",
     "expect": [
-      "A13.1"
+      "A2.1"
     ],
     "conforms": false,
-    "what": "The identity inside a part of the fit cache is not JSON",
+    "what": "Discovery lacks a significance threshold",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu",
-    "fits_used": false
-  },
-  {
-    "name": "invalid/analyses/identity_file_in_the_fit_cache",
-    "kind": "analysis",
-    "path": "conformance/invalid/analyses/identity_file_in_the_fit_cache",
-    "expect": [
-      "A13.1"
-    ],
-    "conforms": false,
-    "what": "The fit cache holds a JSON file beside its parts, which a folder reader would trip on",
-    "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
+    "reader_refuses": true
   },
   {
     "name": "invalid/analyses/fits_before_qc",
@@ -736,7 +702,7 @@
       "A14.1"
     ],
     "conforms": false,
-    "what": "The formula has an interaction, outside the additive subset; the fit cache was made for another formula, which is allowed and unused",
+    "what": "The formula has an interaction, outside the additive subset",
     "screen": "../perturb-seq-data-format/conformance/valid/highmoi_written_by_r.h5mu"
   }
 ]

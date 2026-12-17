@@ -57,17 +57,22 @@ for name in ("left_sided", "bonferroni", "singleton", "stopped_after_qc", "with_
 # the same analysis written again by Python, stage by stage, with the plain reader and writer
 saved = sf.read_analysis("example/highmoi/analyses/left_sided")
 left_py = VALID / "analyses" / "left_sided_written_by_python"
-sf.init_analysis(left_py, saved["screen"], saved["response_modality"])
+sf.init_analysis(left_py, saved["dataset_id"], saved["response_modality"])
 for stage, record in saved["stages"].items():
     tables = {name: table for name, table in saved["tables"].items() if name.startswith(stage + "/")}
-    body = {k: v for k, v in record.items() if k not in ("stage", "provenance", "files")}
-    sf.write_stage(left_py, stage, body, tables, record["provenance"])
+    sf.write_stage(left_py, stage, record, tables)
 case("analysis", left_py, [], "The `left_sided` analysis, written by Python", high_r)
 case("analysis", left_py, [], "The same, checked against the Python-written data file", high_py)
 cases[-1]["name"] += " (Python data file)"
 
+# Keep illustrative phases only in direct copies of the example analyses.
+# The dedicated covariate cases supply their own tables for their paired screens.
+def copy_for_case(source, target):
+    shutil.copytree(source, target, ignore=shutil.ignore_patterns("cell_covariates.parquet"))
+
+
 parts = VALID / "analyses" / "tables_in_parts"
-shutil.copytree("example/highmoi/analyses/left_sided", parts)
+copy_for_case("example/highmoi/analyses/left_sided", parts)
 table = pq.read_table(parts / "set_analysis_parameters/discovery_pairs.parquet")
 (parts / "set_analysis_parameters/discovery_pairs.parquet").unlink()
 (parts / "set_analysis_parameters/discovery_pairs.parquet").mkdir()
@@ -78,20 +83,9 @@ for i in range(3):
     pq.write_table(part, parts / "set_analysis_parameters/discovery_pairs.parquet" / f"part-{i:05d}.parquet")
 (parts / "notes.txt").write_text("A file the format does not define.\n")
 
-for name, change, what in (
-    ("data_file_at_a_url", lambda v: v["screen"].__setitem__("path", "https://example.org/data/screen.h5mu"), "The hint to the data file is a URL"),
-    ("data_file_beside_the_analysis", lambda v: v["screen"].__setitem__("path", "../screen.h5mu"), "The hint to the data file is a relative path"),
-):
-    folder = VALID / "analyses" / name
-    shutil.copytree("example/highmoi/analyses/left_sided", folder)
-    value = json.loads((folder / "analysis.json").read_text())
-    change(value)
-    (folder / "analysis.json").write_text(json.dumps(value, indent=2) + "\n")
-    case("analysis", folder, [], what, high_r)
-
 for wide in ("indices", "indptr"):
     folder = VALID / "analyses" / f"assignment_wide_{wide}"
-    shutil.copytree(left_py, folder)
+    copy_for_case(left_py, folder)
     with h5py.File(folder / "assign_grnas/assignments.h5ad", "r+") as f:
         path = "X/" + wide
         values = f[path][:].astype("int64")
@@ -101,79 +95,21 @@ for wide in ("indices", "indptr"):
 
 # the fit cache filled by two jobs: two part files, one response in both
 two_parts = VALID / "analyses" / "fits_from_two_jobs"
-shutil.copytree("example/highmoi/analyses/left_sided", two_parts)
-first = next((two_parts / "fits/response").glob("*.parquet"))
-fits_table = pq.read_table(first)
-fits_made = {sf.FIT_KEY.encode(): pq.ParquetFile(first).metadata.metadata[sf.FIT_KEY.encode()]}
-pq.write_table(fits_table.slice(0, 60).replace_schema_metadata(fits_made), two_parts / "fits/response/part-job1.parquet")
-pq.write_table(fits_table.slice(59, 41).replace_schema_metadata(fits_made), two_parts / "fits/response/part-job2.parquet")
-first.unlink()
-case("analysis", two_parts, [], "The fit cache was filled by two jobs, and one response is in both parts", high_r)
-
-# the same formula, spaced differently in the record of how the fits were made
-spaced = VALID / "analyses" / "fits_formula_spaced_differently"
-shutil.copytree("example/highmoi/analyses/left_sided", spaced)
-FIT_KEY = sf.FIT_KEY.encode()
-
-
-def fit_part(folder):
-    return next((Path(folder) / "fits/response").glob("*.parquet"))
-
-
-def restamp(part, change, to=None):
-    """Write a part again with its identity changed by `change` (None removes it)."""
-    table = pq.read_table(part)
-    # the file's own key-value metadata: pyarrow's table shows only what Arrow's schema
-    # record holds, which is not where a part written by R keeps the key
-    stored = {k: v for k, v in (pq.ParquetFile(part).metadata.metadata or {}).items() if k != b"ARROW:schema"}
-    if change is None:
-        stored.pop(FIT_KEY, None)
-    else:
-        identity = json.loads(stored[FIT_KEY])
-        out = change(identity)
-        stored[FIT_KEY] = (out if isinstance(out, str) else json.dumps(identity)).encode()
-    pq.write_table(table.replace_schema_metadata(stored), to or part)
-
-
-restamp(fit_part(spaced), lambda v: v.__setitem__("formula", v["formula"].replace(" + ", "+").replace("~", "~ ")))
-case("analysis", spaced, [], "A part of the fit cache records the analysis's formula with other spacing; its fits are used", high_r)
-cases[-1]["fits_used"] = True
-
-# Parts that are not this analysis's are allowed and unused: nothing depends on
-# them, so the validators say nothing and a reader takes no fit from them.
-other_method = VALID / "analyses" / "fits_made_for_another_control_group"
-shutil.copytree("example/highmoi/analyses/left_sided", other_method)
-restamp(fit_part(other_method), lambda v: v.__setitem__("control_group", "nt_cells"))
-case("analysis", other_method, [], "The one part of the fit cache was made for a control group other than the analysis's: allowed, and a reader takes no fit from it", high_r)
-cases[-1]["fits_used"] = False
-
-stale = VALID / "analyses" / "stale_part_beside_a_current_one"
-shutil.copytree("example/highmoi/analyses/left_sided", stale)
-current_identity = json.loads(pq.ParquetFile(fit_part(stale)).metadata.metadata[FIT_KEY])
-restamp(fit_part(stale), lambda v: v.__setitem__("cells_in_use_sha256", "0" * 64), to=stale / "fits/response/part-left-by-an-earlier-qc.parquet")
-case("analysis", stale, [], "Beside the current part is one left by an earlier QC, made for other cells: allowed, and a reader given the current identity reads the current part only", high_r)
-cases[-1]["fits_for"] = {"identity": current_identity, "rows": pq.read_table(fit_part(other_method)).num_rows}
-
-cases[-1]["linked_fit_hash"] = current_identity["cells_in_use_sha256"]
-
-stale_only = VALID / "analyses" / "fits_made_for_other_qc_cells"
-shutil.copytree("example/highmoi/analyses/left_sided", stale_only)
-restamp(fit_part(stale_only), lambda v: v.__setitem__("cells_in_use_sha256", "0" * 64))
-case("analysis", stale_only, [], "Only an earlier QC's fits remain. The reader supplied with the screen skips them.", high_r)
-cases[-1]["linked_fit_hash"] = None
+copy_for_case("example/highmoi/analyses/left_sided", two_parts)
+cache = two_parts / "cache/response_fits.parquet"
+fits_table = pq.read_table(cache)
+cache.unlink()
+cache.mkdir()
+pq.write_table(fits_table.slice(0, 60), cache / "part-job1.parquet")
+pq.write_table(fits_table.slice(59), cache / "part-job2.parquet")
+case("analysis", two_parts, [], "Two jobs saved equivalent fits for one shared response", high_r)
 
 # a testing stage rerun: its folder is gone, and the fit cache rightly remains
 cleared = VALID / "analyses" / "testing_stage_cleared_fits_kept"
-shutil.copytree("example/highmoi/analyses/left_sided", cleared)
+copy_for_case("example/highmoi/analyses/left_sided", cleared)
 sf.clear_stage(cleared, "run_calibration_check")
 case("analysis", cleared, [], "The calibration stage was cleared for a rerun; the fit cache remains", high_r)
 
-other_language = VALID / "analyses" / "stage_written_in_another_language"
-shutil.copytree("example/highmoi/analyses/left_sided", other_language)
-record = json.loads((other_language / "run_power_check/record.json").read_text())
-record["provenance"].update({"package": "Sceptre.jl", "language": "Julia"})
-(other_language / "run_power_check/record.json").write_text(json.dumps(record, indent=2) + "\n")
-case("analysis", other_language, [], "A stage written by an implementation in a third language", high_r)
 case("analysis", parts, [], "A table as a folder of parts, with dictionary-encoded identifiers, an unknown column, and an unknown file beside it", high_r)
 
 # ---------------------------------------------------------------- invalid analyses
@@ -181,7 +117,7 @@ case("analysis", parts, [], "A table as a folder of parts, with dictionary-encod
 
 def broken_analysis(name, expect, what, change, source="example/highmoi/analyses/left_sided", reader_refuses=False):
     path = INVALID / "analyses" / name
-    shutil.copytree(source, path)
+    copy_for_case(source, path)
     change(path)
     case("analysis", path, expect, what, high_r)
     if reader_refuses:
@@ -196,18 +132,33 @@ def edit_json(path, change):
 
 def rewrite(path, change):
     """Replace a table with `change(table)`, sorted as it was unless `change` says otherwise."""
-    # the file's own key-value metadata is kept: a part of the fit cache says there how its fits were made
-    kept = {k: v for k, v in (pq.ParquetFile(path).metadata.metadata or {}).items() if k != b"ARROW:schema"}
-    pq.write_table(change(pq.read_table(path)).replace_schema_metadata(kept or None), path)
+    pq.write_table(change(pq.read_table(path)), path)
 
 
 broken_analysis("no_analysis_json", ["A1.1"], "`analysis.json` is missing", lambda p: (p / "analysis.json").unlink())
+# Required header fields are checked even before the first stage runs.
+for field in ("analysis_format", "software", "software_version", "dataset_id"):
+    folder = INVALID / "analyses" / f"no_{field}"
+    folder.mkdir()
+    header = folder / "analysis.json"
+    shutil.copyfile("example/highmoi/analyses/left_sided/analysis.json", header)
+    edit_json(header, lambda v: v.pop(field))
+    case("analysis", folder, ["A1.1"], f"The new analysis lacks `{field}`", high_r)
+    cases[-1]["reader_refuses"] = True
+
+empty_id = INVALID / "analyses" / "empty_dataset_id"
+empty_id.mkdir()
+shutil.copyfile("example/highmoi/analyses/left_sided/analysis.json", empty_id / "analysis.json")
+edit_json(empty_id / "analysis.json", lambda v: v.__setitem__("dataset_id", ""))
+case("analysis", empty_id, ["A1.1"], "The dataset ID is empty", high_r)
+cases[-1]["reader_refuses"] = True
+
 broken_analysis("no_response_modality", ["A1.1"], "`analysis.json` does not name a response modality",
                 lambda p: edit_json(p / "analysis.json", lambda v: v.pop("response_modality")))
 broken_analysis("response_modality_grna", ["A1.1"], "`analysis.json` names `grna` as the response modality",
                 lambda p: edit_json(p / "analysis.json", lambda v: v.__setitem__("response_modality", "grna")))
 broken_analysis("response_modality_not_in_file", ["A1.2"], "The response modality is `protein`, which the data file does not have",
-                lambda p: edit_json(p / "analysis.json", lambda v: v.__setitem__("response_modality", "protein")))
+                lambda p: edit_json(p / "analysis.json", lambda v: v.__setitem__("response_modality", "protein")), reader_refuses=True)
 # covariates an analysis brings itself (A14.6 to A14.8): here the count summaries of a
 # data file that does not store them, and a label that some method computed
 BARE = DATA / "highmoi_without_count_summaries.h5mu"
@@ -216,7 +167,7 @@ BARE = DATA / "highmoi_without_count_summaries.h5mu"
 def with_covariates(folder, change=None):
     """The left_sided analysis with its own covariate table: the four count
     summaries its formula names, taken from the data file that has them, and a label."""
-    shutil.copytree("example/highmoi/analyses/left_sided", folder)
+    copy_for_case("example/highmoi/analyses/left_sided", folder)
     with h5py.File(high_py) as f:
         cells = [v.decode() for v in f["mod/rna/obs/_index"][()]]
         table = {"cell_id": cells}
@@ -233,14 +184,14 @@ def with_covariates(folder, change=None):
 
 brought = VALID / "analyses" / "covariates_brought_by_the_analysis"
 with_covariates(brought)
-case("analysis", brought, [], "The data file stores no count summaries; the analysis brings them, and a computed label, in its own covariate table", BARE)
+case("analysis", brought, [], "The data file stores no count summaries; the analysis brings them, and a synthetic cell-cycle phase label, in its own covariate table", BARE)
 
 named_twice = INVALID / "analyses" / "covariate_the_data_file_already_has"
 with_covariates(named_twice)
 case("analysis", named_twice, ["A14.7"], "The analysis brings covariates under names the data file already provides", high_r)
 
 unknown = INVALID / "analyses" / "formula_names_an_unknown_covariate"
-shutil.copytree("example/highmoi/analyses/left_sided", unknown)
+copy_for_case("example/highmoi/analyses/left_sided", unknown)
 case("analysis", unknown, ["A14.8"], "The formula names count summaries that neither the data file nor the analysis provides", BARE)
 
 wrong_type = INVALID / "analyses" / "covariate_of_the_wrong_type"
@@ -252,13 +203,11 @@ with_covariates(too_few, lambda t: t.slice(0, t.num_rows - 10))
 case("analysis", too_few, ["A14.6"], "The analysis's covariate table lacks some cells of the data file", BARE)
 
 broken_analysis("analysis_format_from_the_future", ["A1.1"], "The analysis's format version is 9.0",
-                lambda p: edit_json(p / "analysis.json", lambda v: v.__setitem__("format", "9.0")))
-broken_analysis("absolute_path_to_the_data", ["A1.4"], "The hint to the data file is an absolute local path",
-                lambda p: edit_json(p / "analysis.json", lambda v: v["screen"].__setitem__("path", "/home/someone/data/screen.h5mu")))
-broken_analysis("another_dataset", ["A1.2"], "The dataset identifier is that of another data file; the parts of the fit cache are then another dataset's, which is allowed and unused",
-                lambda p: edit_json(p / "analysis.json", lambda v: v["screen"].__setitem__("id", "0" * 32)), reader_refuses=True)
-broken_analysis("record_of_another_stage", ["A2.1"], "The record in `run_discovery_analysis/` says it is the record of the power stage",
-                lambda p: edit_json(p / "run_discovery_analysis/record.json", lambda v: v.__setitem__("stage", "run_power_check")), reader_refuses=True)
+                lambda p: edit_json(p / "analysis.json", lambda v: v.__setitem__("analysis_format", "9.0")), reader_refuses=True)
+broken_analysis("another_dataset", ["A1.2"], "The dataset identifier is that of another data file",
+                lambda p: edit_json(p / "analysis.json", lambda v: v.__setitem__("dataset_id", "0" * 32)), reader_refuses=True)
+broken_analysis("record_of_another_stage", ["A2.1"], "The QC folder contains the assignment record",
+                lambda p: shutil.copyfile(p / "assign_grnas/record.json", p / "run_qc/record.json"), reader_refuses=True)
 broken_analysis("side_up", ["A2.1"], "The parameters record has `side` set to `up`",
                 lambda p: edit_json(p / "set_analysis_parameters/record.json", lambda v: v["settings"].__setitem__("side", "up")))
 broken_analysis("moi_medium", ["A2.1"], "The parameters record has `moi` set to `medium`",
@@ -277,16 +226,30 @@ broken_analysis("pair_qc_verdict_against_the_counts", ["A10.4"], "Pairs are mark
                 lambda p: edit_json(p / "run_qc/record.json", lambda v: v["settings"].__setitem__("n_nonzero_trt_thresh", 50)))
 broken_analysis("results_without_counts", ["A7.1"], "The discovery results lack `n_nonzero_cntrl` (A12.1)",
                 lambda p: rewrite(p / "run_discovery_analysis/results.parquet", lambda t: t.drop_columns(["n_nonzero_cntrl"])))
-broken_analysis("stage_without_its_predecessor", ["A2.2", "A4.1"], "The assignment record is missing while later stages remain",
-                lambda p: (p / "assign_grnas/record.json").unlink())
-broken_analysis("listed_file_missing", ["A5.1"], "A table that a record lists is not in the folder",
-                lambda p: (p / "run_power_check/results.parquet").unlink())
+def remove_assignment(folder):
+    (folder / "cache/response_fits.parquet").unlink()
+    shutil.rmtree(folder / "assign_grnas")
+
+
+broken_analysis("stage_without_its_predecessor", ["A2.2"], "The assignment folder is missing while later stages remain",
+                remove_assignment, reader_refuses=True)
+
+
+def power_without_results(folder):
+    # Keep the stage directory in Git with a real optional output.
+    (folder / "run_power_check/results.parquet").unlink()
+    shutil.copyfile("example/highmoi/analyses/with_resamples/run_power_check/resamples.parquet",
+                    folder / "run_power_check/resamples.parquet")
+
+
+broken_analysis("listed_file_missing", ["A5.1"], "Power has resamples but no required results",
+                power_without_results, reader_refuses=True)
 broken_analysis("table_truncated", ["A9.1"], "`cells.parquet` has fewer rows than its stage wrote",
                 lambda p: rewrite(p / "run_qc/cells.parquet", lambda t: t.slice(0, 450)))
 
 
-broken_analysis("stale_results", ["A4.1"], "The discovery record is gone and its results table remains",
-                lambda p: (p / "run_discovery_analysis/record.json").unlink())
+broken_analysis("stale_results", ["A2.1"], "The discovery record is gone and its results table remains",
+                lambda p: (p / "run_discovery_analysis/record.json").unlink(), reader_refuses=True)
 broken_analysis("column_missing", ["A7.1"], "`cells.parquet` has no `in_use` column",
                 lambda p: rewrite(p / "run_qc/cells.parquet", lambda t: t.select(["cell_id"])))
 broken_analysis("column_of_the_wrong_type", ["A7.1"], "`pass_qc` is stored as integers",
@@ -343,23 +306,25 @@ broken_analysis("no_log_2_fold_change", ["A7.1"], "The discovery results have no
 broken_analysis("effect_sizes_disagree", ["A12.2"], "A `log_2_fold_change` is not the base-2 logarithm of the row's `fold_change`",
                 lambda p: rewrite(p / "run_discovery_analysis/results.parquet", lambda t: t.set_column(
                     t.schema.get_field_index("log_2_fold_change"), "log_2_fold_change", pa.array([None if v is None else v + 1.0 for v in t["log_2_fold_change"].to_pylist()], type=pa.float64()))))
-broken_analysis("fit_part_without_identity", ["A13.1"], "A part of the fit cache does not say how its fits were made, as after a tool rewrote it; a reader takes no fit from it",
-                lambda p: restamp(fit_part(p), None))
-cases[-1]["fits_used"] = False
-broken_analysis("fit_identity_incomplete", ["A13.1"], "The identity inside a part of the fit cache lacks `cells_in_use_sha256`",
-                lambda p: restamp(fit_part(p), lambda v: v.pop("cells_in_use_sha256") and None))
-broken_analysis("fit_identity_not_json", ["A13.1"], "The identity inside a part of the fit cache is not JSON",
-                lambda p: restamp(fit_part(p), lambda v: "poisson, all cells"))
-cases[-1]["fits_used"] = False
-broken_analysis("identity_file_in_the_fit_cache", ["A13.1"], "The fit cache holds a JSON file beside its parts, which a folder reader would trip on",
-                lambda p: (p / "fits/response/identity.json").write_text("{}\n"))
+def conflicting_fit(folder):
+    path = folder / "cache/response_fits.parquet/part-job2.parquet"
+    rewrite(path, lambda t: t.set_column(t.column_names.index("theta"), "theta",
+                                       pa.array([12345.0] + t["theta"].to_pylist()[1:])))
+
+
+broken_analysis("conflicting_fits", ["A13.4"], "Two parts give a response different fits",
+                conflicting_fit, source=two_parts, reader_refuses=True)
+broken_analysis("extra_file_in_fit_cache", ["A13.1"], "A partitioned cache contains a non-Parquet file",
+                lambda p: (p / "cache/response_fits.parquet/notes.txt").write_text("notes"), source=two_parts)
+broken_analysis("missing_discovery_threshold", ["A2.1"], "Discovery lacks a significance threshold",
+                lambda p: edit_json(p / "run_discovery_analysis/record.json", lambda v: v.pop("significance_threshold")), reader_refuses=True)
 broken_analysis("fits_before_qc", ["A13.3"], "An analysis that stopped after assignment holds a fit cache",
                 lambda p: [shutil.rmtree(p / s) for s in ("run_qc", "run_calibration_check", "run_power_check", "run_discovery_analysis")])
 broken_analysis("fit_with_too_few_coefficients", ["A13.2"], "A saved fit has fewer coefficients than the design has terms",
-                lambda p: rewrite(next((p / "fits/response").glob("*.parquet")), lambda t: t.set_column(
+                lambda p: rewrite(p / "cache/response_fits.parquet", lambda t: t.set_column(
                     t.column_names.index("coefficients"), "coefficients",
                     pa.array([c[:-1] for c in t["coefficients"].to_pylist()], type=pa.list_(pa.float64())))))
-broken_analysis("formula_with_an_interaction", ["A14.1"], "The formula has an interaction, outside the additive subset; the fit cache was made for another formula, which is allowed and unused",
+broken_analysis("formula_with_an_interaction", ["A14.1"], "The formula has an interaction, outside the additive subset",
                 lambda p: edit_json(p / "set_analysis_parameters/record.json", lambda v: v["settings"].__setitem__("formula", "~log(rna_n_umis) * batch")))
 
 (ROOT / "cases.json").write_text(json.dumps(cases, indent=2) + "\n")

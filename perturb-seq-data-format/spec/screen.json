@@ -2,7 +2,7 @@
   "$comment": "The structure of a Perturb-seq data file, as data. Both validators read this file. Rules D1 to D12 of SPEC.md are the rules; rules that need computing (order of cells within a feature, uniqueness, the same cells in every modality) are code in each language.",
   "format": "0.1",
   "descriptions": {
-    "file": "one dataset, written once and never modified",
+    "file": "Data for one screen",
     "modality": "one kind of measurement on the cells",
     "grna_modality": "the gRNAs",
     "counts": "raw counts, cells \u00d7 features, stored by feature",
@@ -171,7 +171,7 @@
   "metadata": {
     "path": "uns",
     "entries": {
-      "perturb_seq_format": {
+      "data_format": {
         "description": "the version of the Perturb-seq data file format this file follows",
         "kind": "string",
         "pattern": "^[0-9]+\\.[0-9]+$",

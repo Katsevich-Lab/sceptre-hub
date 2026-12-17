@@ -141,6 +141,17 @@ def drop_column(f, table, name):
     f[table].attrs["column-order"] = np.array([c for c in order if c != name], dtype=h5py.string_dtype())
 
 
+# Each obs needs its index, even if it has no columns to annotate the cells.
+for writer, original in (("r", types_r), ("python", types_py)):
+    ids_only = VALID / f"cell_ids_only_{writer}.h5mu"
+    shutil.copy(original, ids_only)
+    with h5py.File(ids_only, "r+") as f:
+        for table in ("obs", "mod/grna/obs", "mod/rna/obs"):
+            for column in f[table].attrs["column-order"]:
+                drop_column(f, table, column)
+    case("screen", ids_only, [], f"Cell IDs only in every obs table, based on types_written_by_{writer} (D2.3)")
+
+
 without_summaries = VALID / "highmoi_without_count_summaries.h5mu"
 shutil.copy(high_py, without_summaries)
 with h5py.File(without_summaries, "r+") as f:
@@ -214,13 +225,35 @@ broken_screen("no_grna_modality", ["D2.1"], "The gRNA modality is named `guide`"
 broken_screen("bad_modality_name", ["D2.2"], "A modality named `1rna`", lambda f: f.move("mod/rna", "mod/1rna"))
 
 
-def reorder_cells(f):
-    ids = f["mod/grna/obs/_index"][()]
+# A missing table or index must identify the affected path in either validator.
+for name, table, source in (
+    ("shared", "obs", types_r),
+    ("grna", "mod/grna/obs", types_py),
+    ("rna", "mod/rna/obs", types_r),
+    ("hashing", "mod/hashing/obs", extra),
+):
+    broken_screen(f"missing_{name}_obs", ["D2.3"], f"Missing cell table `{table}`",
+                  lambda f, path=table: f.__delitem__(path), source=source)
+    cases[-1]["expect_where"] = table
+
+broken_screen("missing_obs_index_attribute", ["D2.3"], "Shared obs lacks the index attribute",
+              lambda f: f["obs"].attrs.__delitem__("_index"))
+cases[-1]["expect_where"] = "obs"
+broken_screen("missing_grna_cell_ids", ["D2.3"], "The gRNA obs index points to a missing dataset",
+              lambda f: f.__delitem__("mod/grna/obs/_index"), source=types_r)
+cases[-1]["expect_where"] = "mod/grna/obs"
+
+
+def reorder_cells(f, index="mod/grna/obs/_index"):
+    ids = f[index][()]
     ids[[0, 1]] = ids[[1, 0]]
-    replace(f, "mod/grna/obs/_index", ids, text)
+    replace(f, index, ids, text)
 
 
 broken_screen("cells_in_another_order", ["D2.3"], "The gRNA modality lists two cells in the other order", reorder_cells)
+broken_screen("shared_cells_in_another_order", ["D2.3"], "Shared obs lists two cells in the other order",
+              lambda f: reorder_cells(f, "obs/_index"), source=types_r)
+cases[-1]["expect_where"] = "obs"
 broken_screen("compressed_by_cell", ["D3.1"], "The RNA counts are marked as compressed by cell (`csr_matrix`), as in an IGVF file",
               lambda f: f["mod/rna/X"].attrs.__setitem__("encoding-type", "csr_matrix"))
 
@@ -401,8 +434,8 @@ def line_feed(f):
 
 
 broken_screen("identifier_with_a_line_feed", ["D9.4"], "A cell identifier contains a line feed", line_feed)
-broken_screen("no_format_entries", ["D10.1"], "The file has neither `perturb_seq_format` nor `dataset_id`",
-              lambda f: [f["uns"].__delitem__(name) for name in ("perturb_seq_format", "dataset_id")])
+broken_screen("no_format_entries", ["D10.1"], "The file has neither `data_format` nor `dataset_id`",
+              lambda f: [f["uns"].__delitem__(name) for name in ("data_format", "dataset_id")], reader_refuses=True)
 
 
 def set_scalar(f, name, value):
@@ -416,8 +449,8 @@ broken_screen("title_as_a_number", ["D10.5"], "The optional title is a number",
               lambda f: f["uns"].create_dataset("title", data=np.int32(7)) if "title" not in f["uns"] else set_scalar(f, "title", np.int32(7)))
 broken_screen("unknown_perturbation_type", ["D10.6"], "The optional perturbation type is not one of the listed kinds",
               lambda f: set_scalar(f, "perturbation_type", "CRISPRx"))
-broken_screen("format_from_the_future", ["D10.3"], "The data file's format version is 9.0", lambda f: set_scalar(f, "perturb_seq_format", "9.0"))
-broken_screen("format_as_a_number", ["D10.1"], "The data file's format is the integer 0, not a version", lambda f: set_scalar(f, "perturb_seq_format", np.int32(0)))
+broken_screen("format_from_the_future", ["D10.3"], "The data file's format version is 9.0", lambda f: set_scalar(f, "data_format", "9.0"), reader_refuses=True)
+broken_screen("format_as_a_number", ["D10.1"], "The data file's format is the integer 0, not a version", lambda f: set_scalar(f, "data_format", np.int32(0)), reader_refuses=True)
 
 (ROOT / "cases.json").write_text(json.dumps(cases, indent=2) + "\n")
 conforming = sum(1 for c in cases if c["conforms"])

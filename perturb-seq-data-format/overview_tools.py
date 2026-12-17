@@ -1,6 +1,4 @@
-"""What an overview page is built from: the tree of a data file, the table of check
-results and the list of principles. The page sets SCREEN and screen_spec before
-calling these."""
+"""Shared interactive tree and verification helpers for the two format overviews."""
 import html
 import json
 import re
@@ -11,7 +9,7 @@ import h5py
 import pandas as pd
 
 # Set by the page that uses this module: the example file it shows, and the
-# specification's own file, from which every description on the page is read.
+# machine-readable definitions of its fields.
 SCREEN = screen_spec = None
 ROWS = 5
 pd.set_option("display.width", 120)
@@ -36,22 +34,46 @@ def cell(value) -> str:
     return str(value)
 
 
-def rows(frame: pd.DataFrame) -> str:
-    """The first rows of a table, with their index shown as row labels."""
+DATASET_ID = "Identifier assigned at import and shared by the data file and its analyses."
+CELL_ID = "Identifier of a cell in the data file."
+GUIDE_ID = "Identifier of a guide in the gRNA modality."
+MARK = "<sup>*</sup>"
+
+
+def meanings(fields) -> str:
+    """Definitions stay collapsed independently of the folders and sample values."""
+    items = "".join(f"<dt><code>{html.escape(name)}</code></dt><dd>{text(label)}</dd>"
+                    for name, label in fields.items())
+    return f"<details class='meanings'><summary>Field meanings</summary><dl>{items}</dl></details>"
+
+
+def rows(frame, *, optional=(), index=True, results=False) -> str:
+    """Mark optional columns after escaping the sample data. Missing values use a dash."""
     head = frame.head(ROWS)
-    body = head.map(cell).to_html(index=True, border=0, classes="rows", escape=True)
+    table = head.map(cell, na_action="ignore").to_html(
+        index=index, na_rep="—", border=0, classes="rows", escape=True)
+    marked = set(optional).intersection(head.columns)
+    for name in marked:
+        label = html.escape(name)
+        table = table.replace(f"<th>{label}</th>", f"<th>{label}{MARK}</th>")
+
+    notes = []
+    if marked:
+        notes.append(f"{MARK} Optional column")
+    if head.isna().any().any():
+        notes.append("— Missing value")
+    key = f"<p class='more'>{' · '.join(notes)}</p>" if notes else ""
     more = f"<p class='more'>… {n(len(frame) - len(head), 'more row')}</p>" if len(frame) > len(head) else ""
-    return body + more
+    kind = "results-scroll" if results else "table-scroll"
+    return f"{key}<div class='{kind}' tabindex='0'>{table}</div>{more}"
 
 
-def columns(described: dict, present) -> str:
-    """What the specification says about the columns that are present."""
-    items = [f"<li><code>{html.escape(c)}</code>: {text(described[c])}</li>" for c in present if c in described]
-    return f"<ul class='columns'>{''.join(items)}</ul>" if items else ""
-
-
-def as_json(value) -> str:
-    return f"<pre>{html.escape(json.dumps(value, indent=2, ensure_ascii=False))}</pre>"
+def indexed_table(frame, id_label, definitions, required=()) -> str:
+    """The cell or feature ID is the table index, separate from its annotation columns."""
+    optional = set(frame.columns).difference(required)
+    fields = {"Index": id_label}
+    fields.update({name: definitions[name] for name in frame.columns})
+    return rows(frame, optional=optional) + meanings(fields)
 
 
 def row(name, what, size, depth, folder=False) -> str:
@@ -69,48 +91,72 @@ def branch(name, what, size, children, depth) -> str:
     return f"<li><details{' open' if depth == 0 else ''}>{row(name, what, size, depth, True)}<ul>{''.join(children)}</ul></details></li>"
 
 
-def kilobytes(path) -> str:
-    files = [path] if path.is_file() else [f for f in path.rglob("*") if f.is_file()]
-    return f"{sum(f.stat().st_size for f in files) / 1024:,.0f} KB"
-
-
 def as_tree(top) -> str:
     return ("<div class='tree'><div class='bar'><button onclick=\"treeAll(this, true)\">Open all folders</button>"
             f"<button onclick=\"treeAll(this, false)\">Close all</button></div><ul>{top}</ul></div>")
 
 
-def matrix_preview(matrix, obs, var) -> str:
+def matrix_preview(matrix, obs, var, *, guides=False, assignments=False) -> str:
     corner = pd.DataFrame(matrix[:ROWS, :6].toarray(), index=obs.index[:ROWS], columns=var.index[:6])
-    return "<p class='more'>The first cells and features:</p>" + rows(corner) + "<p class='more'>…</p>"
+    fields = {
+        "Rows": CELL_ID,
+        "Columns": GUIDE_ID if guides else "Feature identifiers in this modality.",
+        "Values": "1 for an assigned guide and 0 otherwise." if assignments else "Raw counts.",
+        "Storage": "Compressed by column, one guide at a time." if guides else "Compressed by column, one feature at a time.",
+    }
+    return rows(corner) + meanings(fields)
+
+
+def metadata_preview(screen) -> str:
+    """Show optional entries and the condition on genome_build without a status column."""
+    entries = screen_spec["metadata"]["entries"]
+    fields = {name: info["description"] for name, info in entries.items()}
+    fields.update(dataset_id=DATASET_ID, genome_build="Reference genome for the target coordinates.")
+    body = []
+    for name, info in entries.items():
+        value = ad.io.read_elem(screen[f"uns/{name}"]) if name in screen["uns"] else "—"
+        mark = "" if info["required"] or info.get("required_with_positions") else MARK
+        body.append(f"<tr><th>{html.escape(name)}{mark}</th><td>{html.escape(str(value))}</td></tr>")
+    return (f"<p class='more'>{MARK} Optional entry · — Absent entry</p>"
+            "<div class='table-scroll'><table class='rows'><thead><tr><th>Entry</th><th>Value</th></tr></thead>"
+            f"<tbody>{''.join(body)}</tbody></table></div>"
+            "<p class='more'><code>genome_build</code> is required with target positions.</p>"
+            + meanings(fields))
 
 
 def screen_tree() -> str:
-    says = screen_spec["descriptions"]
-    in_every_modality = {c["name"]: c["description"] for c in screen_spec["cell_tables"]["every_modality"]}
-    in_grna_table = {c["name"]: c["description"] for c in screen_spec["grna_table"]}
+    """Show the roles of the H5MU groups, with example values inside each preview."""
+    measurements = {c["name"]: c["description"] for c in screen_spec["cell_tables"]["every_modality"]}
+    guides = {c["name"]: c["description"] for c in screen_spec["grna_table"]}
+    required = {c["name"] for c in screen_spec["grna_table"] if c["required"]}
     children = []
     with h5py.File(SCREEN) as f:
         for name in sorted(f["mod"], key=lambda m: m == screen_spec["modalities"]["grna"]):
             grna = name == screen_spec["modalities"]["grna"]
             counts = ad.io.read_elem(f[f"mod/{name}/X"])
-            obs, var = ad.io.read_elem(f[f"mod/{name}/obs"]), ad.io.read_elem(f[f"mod/{name}/var"])
-            shape = f"{n(counts.shape[0], 'cell')} × {n(counts.shape[1], 'gRNA' if grna else 'feature')}"
-            children.append(branch(f"mod/{name}", says["grna_modality" if grna else "modality"], shape, [
-                leaf("X", says["counts"], n(counts.nnz, "nonzero count"),
-                     matrix_preview(counts, obs, var), 2),
-                leaf("obs", says["cell_table"], f"{n(len(obs), 'row')} × {n(obs.shape[1], 'column')}",
-                     columns(in_every_modality, obs.columns) + rows(obs), 2),
-                leaf("var", says["grna_table" if grna else "feature_table"], f"{n(len(var), 'row')} × {n(var.shape[1], 'column')}",
-                     (columns(in_grna_table, var.columns) if grna else "") + rows(var), 2),
+            obs = ad.io.read_elem(f[f"mod/{name}/obs"])
+            var = ad.io.read_elem(f[f"mod/{name}/var"])
+            unit = "guides" if grna else "features"
+            role = "Guide counts and targets" if grna else "A measured modality such as RNA"
+            measurement = "Guide" if grna else name.upper()
+            requirement = "Required" if grna else "At least one required"
+            if grna:
+                features = indexed_table(var, GUIDE_ID, guides, required)
+            else:
+                features = indexed_table(var, "Feature identifier in this modality.", {"gene_name": "Gene symbol."})
+            children.append(branch(f"mod/{name}", role, requirement, [
+                leaf("X", "Raw counts", f"cells × {unit}",
+                     matrix_preview(counts, obs, var, guides=grna), 2),
+                leaf("obs", f"{measurement} measurements for each cell", "one row per cell",
+                     indexed_table(obs, CELL_ID, measurements), 2),
+                leaf("var", "Each guide and what it targets" if grna else "Information about each measured feature",
+                     "one row per guide" if grna else "one row per feature", features, 2),
             ], 1))
         shared = ad.io.read_elem(f["obs"])
-        children.append(leaf("obs", says["shared_cell_table"], f"{n(len(shared), 'row')} × {n(shared.shape[1], 'column')}", rows(shared), 1))
-        entries = screen_spec["metadata"]["entries"]
-        stamp = {k: ad.io.read_elem(f[f"uns/{k}"]) for k in entries if k in f["uns"]}
-        values = pd.DataFrame([{"entry": k, "value": str(v), "meaning": entries.get(k, {}).get("description", "")} for k, v in stamp.items()])
-        values["meaning"] = values["meaning"].str.replace("`", "")
-        children.append(leaf(screen_spec["metadata"]["path"], says["metadata"], f"{len(values)} entries", values.to_html(index=False, border=0, classes="rows", escape=True), 1))
-    return as_tree(branch(SCREEN.name, says["file"], kilobytes(SCREEN), children, 0))
+        children.append(leaf("obs", "Cell information shared across modalities", "one row per cell",
+                             indexed_table(shared, CELL_ID, {"batch": "Experimental batch for the cell."}), 1))
+        children.append(leaf("uns", "Properties of the dataset", "Required", metadata_preview(f), 1))
+    return as_tree(branch("<dataset-name>.h5mu", screen_spec["descriptions"]["file"], "MuData", children, 0))
 
 
 def status(shows: dict) -> str:
@@ -143,22 +189,6 @@ def status(shows: dict) -> str:
                 + ("" if differ == 0 else f" ({differ} read otherwise than recorded)"))
     lines = "".join(f"<tr><td><code>{name}</code></td><td>{text(shows[name])}</td><td>{passed(found[name]['r'])}</td><td>{passed(found[name]['python'])}</td></tr>" for name in shows)
     return f"<table class='status'><thead><tr><th>Check</th><th>What it shows</th><th>Passed in R</th><th>Passed in Python</th></tr></thead><tbody>{lines}</tbody></table>"
-
-
-def principles(rationale, heading) -> str:
-    """The principles, read from the table under `heading` in a RATIONALE.md, so
-    the page and the document cannot differ."""
-    out = []
-    for line in Path(rationale).read_text().split(f"\n{heading}\n")[1].split("\n---")[0].splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split(" | ")]
-        if len(cells) == 4 and cells[0].isdigit():
-            number, principle, why, follows = cells
-            follows = follows.replace("](#", f"]({rationale}#")
-            follows = follows.replace("of this document", "of `RATIONALE.md`")
-            follows = re.sub(r"\s*\((?:[AD]\d+(?:\.\d+)?(?:, | to | and )?)+\)", "", follows)
-            out.append(f'<details class="fold">\n<summary><strong>{number}. {html.escape(principle.strip("*"))}</strong></summary>\n\n'
-                       f"- **Why.** {why}\n- **What follows.** {follows}\n\n</details>\n")
-    return "\n".join(out)
 
 
 def rule_counts(spec) -> dict:

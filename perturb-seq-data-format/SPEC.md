@@ -38,7 +38,7 @@ section of [`RATIONALE.md`](RATIONALE.md) with the same letter and number
 ## Versions and changes
 
 - **The version** has two parts, `MAJOR.MINOR`, and is in every data file as
-  `perturb_seq_format` (D10).
+  `data_format` (D10).
   - A **minor** increase adds something an older reader can safely ignore: an
     optional column, modality or metadata entry. Files that do not use the
     addition are unchanged.
@@ -139,13 +139,13 @@ not change this document.
 ## Layout
 
 ```
-my_screen.h5mu
+<dataset-name>.h5mu
 ├── mod/
 │   ├── grna/                         the gRNA modality (D2)
 │   │   ├── X/                        counts: data, indices, indptr (D3, D4)
 │   │   ├── obs/                      this modality's cell table (D5 to D7)
 │   │   └── var/                      the gRNA table (D8)
-│   └── rna/                          one modality per thing measured (D2)
+│   └── rna/                          a measured modality, here RNA (D2)
 │       ├── X/
 │       ├── obs/
 │       └── var/                      its feature table (D7)
@@ -153,7 +153,7 @@ my_screen.h5mu
 └── uns/                              file metadata (D10)
 ```
 
-A dataset is one data file. The other groups of a MuData file are as MuData
+Choose the name of the dataset’s single `.h5mu` file. The other groups of a MuData file are as MuData
 defines them, and this format says nothing about them. Analyses of a data file
 are stored apart from it, and any number of them may refer to one file.
 
@@ -174,7 +174,7 @@ are stored apart from it, and any number of them may refer to one file.
 |---|---|---|---|
 | D2.1 | file | The file MUST have a modality named `grna` and at least one other modality. | V |
 | D2.2 | file | A modality name MUST start with a letter and contain only letters, digits and underscores. | V |
-| D2.3 | file | Every modality, and the shared cell table, MUST hold the same cells in the same order. | V |
+| D2.3 | file | The shared `obs` table and every `mod/<name>/obs` table MUST exist and have the same cell IDs in the same order. The cell ID index alone is sufficient when there are no annotation columns. | V |
 | D2.4 | guidance | A modality other than `grna` SHOULD be named for what was measured. `rna` is the name for RNA. No modality is named or marked for the part it plays in an analysis. | — |
 | D2.5 | behaviour | A tool that reads a data file and writes it again MUST keep every modality. | tests (`verify/writers`: a conformance file with a third modality is copied by both libraries and keeps it) |
 | D2.6 | file | Every modality of a file follows the rules of D3 to D7, whichever of them a piece of software uses, so that a file is conforming or not on its own. | V (a valid conformance case) |
@@ -279,9 +279,9 @@ The gRNA table is the feature table of `grna`: one row per gRNA.
 
 | Rule | Kind | | Check |
 |---|---|---|---|
-| D10.1 | file | `uns` MUST have the scalar text entries `perturb_seq_format` (a version, `MAJOR.MINOR`) and `dataset_id` (not empty). | V |
+| D10.1 | file | `uns` MUST have the scalar text entries `data_format` (a version, `MAJOR.MINOR`) and `dataset_id` (not empty). | V |
 | D10.2 | file | The entries this section names are the format's. `uns` MAY hold other entries, of other tools; they are not the format's and a reader ignores them. | V (a valid conformance case) |
-| D10.3 | file | `perturb_seq_format` is the version of the data file format, `0.1` for this document. A reader MUST refuse a major version other than the one it knows. | V |
+| D10.3 | file | `data_format` is the version of the data file format, `0.1` for this document. A reader MUST refuse a major version other than the one it knows. | V |
 | D10.4 | behaviour | `dataset_id` identifies the dataset. A writer assigns a new random `dataset_id` when it imports data, and keeps it when it copies a data file. | tests (`verify/writers`: a copied data file keeps its `dataset_id`). A new one on import: none (testing it needs an importer) |
 | D10.5 | file | `uns` MAY have these scalar text entries; `genome_build` is required where the gRNA table has positions (D8.14). None identifies the dataset (`dataset_id` does), and no reader's behaviour depends on them: `title`, a title for people; `source`, a URL, DOI or accession saying where the data came from; `perturbation_type`; `organism`, as a scientific name such as `Homo sapiens`; `genome_build`, such as `GRCh38`, the build of every coordinate in the file. | V |
 | D10.6 | file | `perturbation_type`, if present, MUST be one of `CRISPRko` (knockout), `CRISPRi` (interference), `CRISPRa` (activation), `CRISPRbe` (base editing), `CRISPRkd` (knockdown of RNA). | V |
@@ -320,9 +320,9 @@ The gRNA table is the feature table of `grna`: one row per gRNA.
 ## Conformance
 
 - **Files.** `conformance/` holds data files that conform and data files that
-  each break one rule or a few. `conformance/cases.json` lists them with the
-  rules a validator must report for each, and, for the files of D4.4, the
-  conforming file a reader must get the same counts from.
+  each break one rule or a few. `conformance/cases.json` lists them with the expected
+  rules and, where specified by `expect_where`, the affected path. For D4.4
+  it also names the conforming file a reader must get the same counts from.
   `verify/make_conformance.py` builds them from `example/`.
 - **Reading.** A data file is read with the standard libraries:
   `mudata.read_h5mu` in Python, `MuData::readH5MU` in R. The format has no

@@ -238,7 +238,7 @@ fmt_write_screen <- function(sce, file, index_limit = NULL) {
             # scalar entries at the top level of `uns` (D10)
             metadata = c(
                 list(
-                    perturb_seq_format = scalar(FORMAT_VERSION),
+                    data_format = scalar(FORMAT_VERSION),
                     dataset_id = scalar(if (is.null(stamp$dataset_id)) new_id() else stamp$dataset_id)
                 ),
                 # optional: a title for people, and what is known about the screen (D10.5)
@@ -264,7 +264,7 @@ check_format <- function(format, what, known = FORMAT_VERSION) {
 # table whose vectors break D8.7 or D8.8 (D8.9). Cheap: it looks at the metadata
 # and the gRNA table only.
 check_screen <- function(mae) {
-    check_format(as.vector(S4Vectors::metadata(mae)$perturb_seq_format)[1], "The data file")
+    check_format(as.vector(S4Vectors::metadata(mae)$data_format)[1], "The data file")
     grna_table <- SummarizedExperiment::rowData(mae[[GRNA]])
     if (!is.null(grna_table$vector_id)) {
         faults <- vector_faults(rownames(grna_table), as.character(grna_table$vector_id), as.character(grna_table$grna_target))
@@ -375,11 +375,11 @@ validate_screen <- function(file, index_limit = NULL) {
     }
     required <- vapply(entries, function(e) isTRUE(e$required), logical(1))
     if (!all(mapply(scalar_of, names(entries)[required], classes[required]))) {
-        log$add("D10.1", where, "needs the scalar text entries `perturb_seq_format` and `dataset_id`.")
-    } else if (is.null(format_parts(read(paste0(where, "/perturb_seq_format"))))) {
-        log$add("D10.1", paste0(where, "/perturb_seq_format"), "is not a version of the form MAJOR.MINOR.")
+        log$add("D10.1", where, "needs the scalar text entries `data_format` and `dataset_id`.")
+    } else if (is.null(format_parts(read(paste0(where, "/data_format"))))) {
+        log$add("D10.1", paste0(where, "/data_format"), "is not a version of the form MAJOR.MINOR.")
     } else {
-        if (!known_major(read(paste0(where, "/perturb_seq_format")))) log$add("D10.3", paste0(where, "/perturb_seq_format"), "is a format this validator does not know.")
+        if (!known_major(read(paste0(where, "/data_format")))) log$add("D10.3", paste0(where, "/data_format"), "is a format this validator does not know.")
         if (!nzchar(read(paste0(where, "/dataset_id")))) log$add("D10.1", paste0(where, "/dataset_id"), "is empty.")
     }
     # optional entries with a fixed vocabulary (D10.6)
@@ -392,20 +392,31 @@ validate_screen <- function(file, index_limit = NULL) {
 
     index_of <- function(table) {
         name <- as.vector(attribute(table, "_index"))
-        if (is.null(name) || !has(paste0(table, "/", name))) return(NULL)
+        if (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(name)) return(NULL)
+        entries <- children(table)
+        if (!any(entries$name == name & entries$otype == "H5I_DATASET")) return(NULL)
         as.character(read(paste0(table, "/", name)))
     }
-    # cells: the same, in the same order, in every modality and in the shared table
-    cells <- if (GRNA %in% in_file) index_of("mod/grna/obs") else index_of(paste0("mod/", in_file[1], "/obs"))
-    if (is.null(cells)) {
-        log$add("D2.3", "mod", "A modality has no cell identifiers.")
-        return(log$all())
+    # D2.3 requires an index even when there are no annotation columns.
+    # Compare against grna when possible, otherwise use the first available axis.
+    modalities <- in_file[order(in_file != GRNA)]
+    paths <- c(sprintf("mod/%s/obs", modalities), "obs")
+    cells <- NULL
+    missing_obs <- character()
+    for (path in paths) {
+        ids <- if (has(path)) index_of(path) else NULL
+        if (is.null(ids)) {
+            log$add("D2.3", path, "A cell table with cell identifiers is required.")
+            missing_obs <- c(missing_obs, path)
+        } else if (is.null(cells)) {
+            cells <- ids
+            reference <- path
+        } else if (!identical(ids, cells)) {
+            log$add("D2.3", path, "Must have the same cells in the same order as ", reference, ".")
+        }
     }
+    if (is.null(cells)) return(log$all())
     if (anyDuplicated(cells) > 0L) log$add("D9.1", "obs", "Cell identifiers are not unique.")
-    for (name in in_file) {
-        if (!identical(index_of(paste0("mod/", name, "/obs")), cells)) log$add("D2.3", paste0("mod/", name, "/obs"), "does not hold the same cells in the same order as 'grna'.")
-    }
-    if (has("obs") && !identical(index_of("obs"), cells)) log$add("D2.3", "obs", "The shared cell table does not hold the same cells in the same order.")
     features <- lapply(stats::setNames(in_file, in_file), function(name) index_of(paste0("mod/", name, "/var")))
     if (any(vapply(features, anyDuplicated, integer(1)) > 0L)) log$add("D9.2", "mod", "Feature identifiers are duplicated within a modality.")
     if (any(grepl("\n", c(cells, unlist(features)), fixed = TRUE))) log$add("D9.4", "mod", "An identifier contains a line feed.")
@@ -453,6 +464,7 @@ validate_screen <- function(file, index_limit = NULL) {
 
     # column kinds (D7); returns each column's kind
     check_table <- function(table, cell_table) {
+        if (table %in% missing_obs) return(character())  # D2.3 already reported the absent table or index.
         allowed <- unlist(if (cell_table) SCREEN_SPEC$cell_tables$column_kinds else SCREEN_SPEC$feature_tables$column_kinds)
         index <- as.vector(attribute(table, "_index"))
         entries <- children(table)
@@ -480,12 +492,11 @@ validate_screen <- function(file, index_limit = NULL) {
         }
         kinds
     }
-    if (has("obs")) {
-        shared <- names(check_table("obs", TRUE))
-        for (name in in_file) {
-            for (column in shared[startsWith(shared, paste0(name, "_"))]) {
-                log$add("D5.1", paste0("obs/", column), "A shared column must not start with a modality's name and an underscore.")
-            }
+    shared <- names(check_table("obs", TRUE))
+    for (name in in_file) {
+        for (column in shared) {
+            if (!startsWith(column, paste0(name, "_"))) next
+            log$add("D5.1", paste0("obs/", column), "A shared column must not start with a modality's name and an underscore.")
         }
     }
     for (name in in_file) {

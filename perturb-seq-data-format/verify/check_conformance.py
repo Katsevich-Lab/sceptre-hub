@@ -27,6 +27,8 @@ results, wrong = {}, 0
 for case in cases:
     found = sf.validate_screen(case["path"])
     result = {"rules": sorted(set(found["rule"])), "conforms": len(found) == 0}
+    if "expect_where" in case:
+        result["correct_path"] = found["where"].tolist() == [case["expect_where"]]
     if "reads_as" in case:
         result["reads_correctly"] = same_counts(case["path"], case["reads_as"])
     if "conforming_with_index_limit" in case:
@@ -41,7 +43,7 @@ for case in cases:
         except ValueError:
             result["reader_refused"] = True
     results[case["name"]] = result
-    failed = [k for k in ("reads_correctly", "reader_refused", "wide_branch") if result.get(k) is False]
+    failed = [k for k in ("reads_correctly", "reader_refused", "wide_branch", "correct_path") if result.get(k) is False]
     if result["rules"] != sorted(case["expect"]) or result["conforms"] != case["conforms"] or failed:
         wrong += 1
         print(f"MISMATCH {case['name']}: expected {case['expect']}, reported {result}")

@@ -10,20 +10,6 @@ results <- list()
 for (case in cases) {
     found <- validate_analysis(case$path, case$screen)
     result <- list(rules = I(sort(unique(found$rule), method = "radix")), conforms = nrow(found) == 0L)
-    if (!is.null(case$fits_used)) {
-        # whether a reader takes fits from the cache of this folder (A13.5)
-        result$fits_as_expected <- identical(!is.null(fmt_read_analysis(case$path)$tables[[FITS]]), case$fits_used)
-    }
-    if (!is.null(case$fits_for)) {
-        fits <- fmt_read_fits(case$path, case$fits_for$identity)
-        result$fits_as_expected <- !is.null(fits) && nrow(fits$table) == case$fits_for$rows
-    }
-    if ("linked_fit_hash" %in% names(case)) {
-        linked <- fmt_read_analysis(case$path, case$screen)
-        result$fits_as_expected <- !isFALSE(result$fits_as_expected) &&
-            identical(!is.null(linked$tables[[FITS]]), !is.null(case$linked_fit_hash)) &&
-            identical(linked$fits_identity$cells_in_use_sha256, case$linked_fit_hash)
-    }
     if (isTRUE(case$reader_refuses)) {
         result$reader_refused <- tryCatch({
             fmt_read_analysis(case$path, case$screen)
@@ -34,7 +20,7 @@ for (case in cases) {
     results[[case$name]] <- result
     expected <- sort(as.character(unlist(case$expect)), method = "radix")
     if (!identical(as.character(result$rules), expected) || !identical(result$conforms, case$conforms) ||
-        isFALSE(result$reader_refused) || isFALSE(result$fits_as_expected)) {
+        isFALSE(result$reader_refused)) {
         wrong <- wrong + 1L
         cat("MISMATCH ", case$name, ": expected ", paste(expected, collapse = ", "), "; reported ",
             paste(result$rules, collapse = ", "), "\n", sep = "")

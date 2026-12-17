@@ -77,11 +77,19 @@ write_expected <- function(object, cells, folder) {
     }
     write_json(expected, file.path(folder, "expected.json"))
 }
+# Synthetic phase labels for the two left-sided examples. Assign them in screen
+# order before sorting by cell_id, just as in the covariate conformance case.
+example_cell_covariates <- function(cells) {
+    data.frame(cell_id = cells, cell_cycle = rep_len(c("G1", "S", "G2M"), length(cells)), stringsAsFactors = FALSE)
+}
+
 write_examples <- function(objects, root) {
     for (dataset in names(objects)) {
         cells <- colnames(read_as_sce(screen_of(dataset), "rna"))
         for (name in names(objects[[dataset]])) {
-            suppressWarnings(write_sceptre_object(objects[[dataset]][[name]], screen_of(dataset), file.path(root, dataset, "analyses", name)))
+            covariates <- if (dataset == "highmoi" && name %in% c("left_sided", "with_resamples")) example_cell_covariates(cells)
+            suppressWarnings(write_sceptre_object(objects[[dataset]][[name]], screen_of(dataset),
+                file.path(root, dataset, "analyses", name), cell_covariates = covariates))
             write_expected(objects[[dataset]][[name]], cells, file.path(root, dataset, "expected", name))
         }
     }

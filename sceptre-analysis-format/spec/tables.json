@@ -19,18 +19,17 @@
  },
  "descriptions": {
   "analysis": "one analysis of a data file",
-  "analysis.json": "which data file this analysis belongs to, and which modality it tests",
-  "record.json": "the stage’s settings and provenance, written after its outputs",
+  "analysis.json": "Properties of the analysis as a whole",
+  "record.json": "stage settings, QC counts or significance threshold",
   "stages": {
-   "set_analysis_parameters": "what the user asked to test",
-   "assign_grnas": "which cells received which gRNA",
-   "run_qc": "which cells and pairs passed quality control",
-   "run_calibration_check": "tests of negative-control pairs, which should find nothing",
-   "run_power_check": "tests of positive-control pairs, which should find their known effects",
-   "run_discovery_analysis": "tests of the discovery pairs"
+   "set_analysis_parameters": "How the analysis is configured",
+   "assign_grnas": "Which guides were assigned to each cell",
+   "run_qc": "Which cells and pairs passed quality control",
+   "run_calibration_check": "How well the test controls false positives",
+   "run_power_check": "How well the test detects known effects",
+   "run_discovery_analysis": "Which associations were detected"
   },
-  "fits": "a cache of regression fits shared by the testing stages; not a stage, and deleting it changes no result",
-  "part": "the fits one job added; the file says inside how they were made"
+  "fits": "Intermediate results that can be reused"
  },
  "max_rows_per_row_group": 1000000,
  "column_types": {
@@ -49,14 +48,14 @@
   "log_2_of": "a column that must equal the base-2 logarithm of another, computed as log(x) / log(2), to the relative tolerance given, wherever the table has both and neither is missing",
   "present_under": "on a column: the gRNA integration strategies under which the column is present; under any other strategy it is absent",
   "forbidden_columns": "columns the table must not have",
-  "unique_across_parts": "false where two part files may hold the same key (the fit cache); a reader then takes either row",
+  "unique_across_parts": "false for the fit cache, where separate parts may repeat a response only if the fits agree up to rounding",
   "max_rows_per_row_group": "on a table: a limit on the rows of a row group that is smaller than the general one",
   "pass_qc_from_counts": "the rule under which `pass_qc` must be true exactly when `n_nonzero_trt` and `n_nonzero_cntrl` reach the thresholds in the QC record's settings"
  },
  "tables": [
   {
    "name": "set_analysis_parameters/discovery_pairs",
-   "description": "the pairs to test, as the user gave them",
+   "description": "Pairs selected for discovery",
    "stage": "set_analysis_parameters",
    "required": true,
    "key": [
@@ -79,7 +78,7 @@
   },
   {
    "name": "set_analysis_parameters/positive_control_pairs",
-   "description": "pairs with a known effect, as the user gave them",
+   "description": "Pairs with a known effect",
    "stage": "set_analysis_parameters",
    "required": true,
    "key": [
@@ -102,7 +101,7 @@
   },
   {
    "name": "set_analysis_parameters/cell_covariates",
-   "description": "covariates of the cells that this analysis brings, beside those of the data file",
+   "description": "Extra cell covariates supplied with the analysis",
    "stage": "set_analysis_parameters",
    "required": false,
    "key": [
@@ -124,7 +123,7 @@
   },
   {
    "name": "run_qc/cells",
-   "description": "every cell, and whether it passed quality control",
+   "description": "Which cells were retained",
    "stage": "run_qc",
    "required": true,
    "key": [
@@ -146,7 +145,7 @@
   },
   {
    "name": "run_qc/discovery_pair_qc",
-   "description": "every discovery pair, and whether it passed quality control",
+   "description": "Which discovery pairs passed QC",
    "stage": "run_qc",
    "required": true,
    "key": [
@@ -196,7 +195,7 @@
   },
   {
    "name": "run_qc/positive_control_pair_qc",
-   "description": "every positive-control pair, and whether it passed quality control",
+   "description": "Which positive-control pairs passed QC",
    "stage": "run_qc",
    "required": true,
    "key": [
@@ -246,7 +245,7 @@
   },
   {
    "name": "run_calibration_check/results",
-   "description": "test results for the negative-control pairs",
+   "description": "Results for each negative-control pair",
    "stage": "run_calibration_check",
    "required": true,
    "key": [
@@ -361,7 +360,7 @@
   },
   {
    "name": "run_power_check/results",
-   "description": "test results for the positive-control pairs",
+   "description": "Results for each positive-control pair",
    "stage": "run_power_check",
    "required": true,
    "key": [
@@ -475,7 +474,7 @@
   },
   {
    "name": "run_discovery_analysis/results",
-   "description": "test results for the discovery pairs",
+   "description": "Results for each discovery pair",
    "stage": "run_discovery_analysis",
    "required": true,
    "key": [
@@ -589,7 +588,7 @@
   },
   {
    "name": "run_calibration_check/resamples",
-   "description": "the resampled test statistics behind the calibration results",
+   "description": "Resampled statistics for negative controls",
    "stage": "run_calibration_check",
    "required": false,
    "key": [
@@ -630,7 +629,7 @@
   },
   {
    "name": "run_power_check/resamples",
-   "description": "the resampled test statistics behind the power results",
+   "description": "Resampled statistics for positive controls",
    "stage": "run_power_check",
    "required": false,
    "key": [
@@ -670,7 +669,7 @@
   },
   {
    "name": "run_discovery_analysis/resamples",
-   "description": "the resampled test statistics behind the discovery results",
+   "description": "Resampled statistics for discovery pairs",
    "stage": "run_discovery_analysis",
    "required": false,
    "key": [
@@ -709,8 +708,8 @@
    "row_group_rule": "A12.7"
   },
   {
-   "name": "fits/response",
-   "description": "saved regression fits, one row per response",
+   "name": "cache/response_fits",
+   "description": "Saved model fits for individual responses",
    "stage": null,
    "required": false,
    "key": [
@@ -739,10 +738,7 @@
   }
  ],
  "fits": {
-  "folder": "fits/response",
-  "identity_key": "sceptre_fit_identity",
-  "identity_schema": "fits.schema.json",
-  "cleared_with": "run_qc",
-  "$comment": "A cache shared by the testing stages. Not listed in any stage record. The folder holds part files only. Each part says how its fits were made, as JSON text under `identity_key` in the Parquet file's key-value metadata, conforming to `identity_schema`. A reader uses a part only if that identity is its own. Cleared when the qc stage or an earlier one is rerun. `fits/grna` is reserved."
+  "table": "cache/response_fits",
+  "$comment": "Optional response fits for the current analysis. Clear before changing upstream inputs. With nt_cells only calibration may reuse these fits."
  }
 }

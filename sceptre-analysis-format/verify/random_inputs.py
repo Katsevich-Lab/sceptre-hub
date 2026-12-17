@@ -36,7 +36,9 @@ for seed in SEEDS:
 
     grna_counts = triplets(len(grnas), 0.25, 40)
     assignments = sorted({(grnas[c], cells[r]) for r, c, v in grna_counts if v >= 5})
+    # The only cell exclusions in these synthetic fixtures are user exclusions.
     in_use = [bool(v) for v in rng.random(n_cells) > 0.1]
+    excluded = in_use.count(False)
     pairs = sorted({(t, g) for t in targets for g in genes if rng.random() < 0.6})
     p_values = [None if rng.random() < 0.1 else float(rng.random()) for _ in pairs]
     inputs = {
@@ -49,6 +51,8 @@ for seed in SEEDS:
         "target_start": [1000 * (i + 1) for i in range(2 * n_targets)] + [None, None],
         "target_end": [1000 * (i + 1) + 19 for i in range(2 * n_targets)] + [None, None],
         "assignments": [list(a) for a in assignments], "in_use": in_use,
+        "cells_removed": {"n_umis": 0, "n_responses": 0, "p_mito": 0, "zero_twoplus_grnas": 0,
+                          "user_specified": excluded, "total": excluded},
         "pairs": [list(p) for p in pairs],
         # pairs that failed pairwise QC have a count below the threshold of 7, and no p-value
         "results": [{"grna_target": t, "response_id": g, "n_nonzero_trt": int(rng.integers(7, 40)) if p is not None else int(rng.integers(0, 7)),

@@ -5,12 +5,10 @@ project:
     - index.md
     - roadmap.qmd
     - file-formats/index.md
-    - file-formats/perturb-seq-data-format/overview.qmd
-    - file-formats/perturb-seq-data-format/SPEC.md
-    - file-formats/perturb-seq-data-format/RATIONALE.md
-    - file-formats/sceptre-analysis-format/overview.qmd
-    - file-formats/sceptre-analysis-format/SPEC.md
-    - file-formats/sceptre-analysis-format/RATIONALE.md
+    - file-formats/rationales.md
+    - file-formats/specifications.md
+    - file-formats/reading-and-writing.md
+    - file-formats/validation.md
 
 website:
   title: "SCEPTRE"
@@ -34,20 +32,16 @@ website:
           - section: File formats
             href: file-formats/index.md
             contents:
-              - section: Perturb-seq data file format
-                href: file-formats/perturb-seq-data-format/overview.qmd
-                contents:
-                  - text: Specification
-                    href: file-formats/perturb-seq-data-format/SPEC.md
-                  - text: Rationale
-                    href: file-formats/perturb-seq-data-format/RATIONALE.md
-              - section: sceptre analysis format
-                href: file-formats/sceptre-analysis-format/overview.qmd
-                contents:
-                  - text: Specification
-                    href: file-formats/sceptre-analysis-format/SPEC.md
-                  - text: Rationale
-                    href: file-formats/sceptre-analysis-format/RATIONALE.md
+              - text: Overview
+                href: file-formats/index.md
+              - text: Rationales
+                href: file-formats/rationales.md
+              - text: Specifications
+                href: file-formats/specifications.md
+              - text: Reading and writing
+                href: file-formats/reading-and-writing.md
+              - text: Validation
+                href: file-formats/validation.md
 
 from: markdown+gfm_auto_identifiers
 execute:

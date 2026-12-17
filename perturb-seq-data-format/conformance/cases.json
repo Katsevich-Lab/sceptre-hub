@@ -65,6 +65,22 @@
     "copy_keeps_modalities": "rna"
   },
   {
+    "name": "valid/cell_ids_only_r.h5mu",
+    "kind": "screen",
+    "path": "conformance/valid/cell_ids_only_r.h5mu",
+    "expect": [],
+    "conforms": true,
+    "what": "Cell IDs only in every obs table, based on types_written_by_r (D2.3)"
+  },
+  {
+    "name": "valid/cell_ids_only_python.h5mu",
+    "kind": "screen",
+    "path": "conformance/valid/cell_ids_only_python.h5mu",
+    "expect": [],
+    "conforms": true,
+    "what": "Cell IDs only in every obs table, based on types_written_by_python (D2.3)"
+  },
+  {
     "name": "valid/highmoi_without_count_summaries.h5mu",
     "kind": "screen",
     "path": "conformance/valid/highmoi_without_count_summaries.h5mu",
@@ -137,6 +153,72 @@
     "what": "A modality named `1rna`"
   },
   {
+    "name": "invalid/screens/missing_shared_obs.h5mu",
+    "kind": "screen",
+    "path": "conformance/invalid/screens/missing_shared_obs.h5mu",
+    "expect": [
+      "D2.3"
+    ],
+    "conforms": false,
+    "what": "Missing cell table `obs`",
+    "expect_where": "obs"
+  },
+  {
+    "name": "invalid/screens/missing_grna_obs.h5mu",
+    "kind": "screen",
+    "path": "conformance/invalid/screens/missing_grna_obs.h5mu",
+    "expect": [
+      "D2.3"
+    ],
+    "conforms": false,
+    "what": "Missing cell table `mod/grna/obs`",
+    "expect_where": "mod/grna/obs"
+  },
+  {
+    "name": "invalid/screens/missing_rna_obs.h5mu",
+    "kind": "screen",
+    "path": "conformance/invalid/screens/missing_rna_obs.h5mu",
+    "expect": [
+      "D2.3"
+    ],
+    "conforms": false,
+    "what": "Missing cell table `mod/rna/obs`",
+    "expect_where": "mod/rna/obs"
+  },
+  {
+    "name": "invalid/screens/missing_hashing_obs.h5mu",
+    "kind": "screen",
+    "path": "conformance/invalid/screens/missing_hashing_obs.h5mu",
+    "expect": [
+      "D2.3"
+    ],
+    "conforms": false,
+    "what": "Missing cell table `mod/hashing/obs`",
+    "expect_where": "mod/hashing/obs"
+  },
+  {
+    "name": "invalid/screens/missing_obs_index_attribute.h5mu",
+    "kind": "screen",
+    "path": "conformance/invalid/screens/missing_obs_index_attribute.h5mu",
+    "expect": [
+      "D2.3"
+    ],
+    "conforms": false,
+    "what": "Shared obs lacks the index attribute",
+    "expect_where": "obs"
+  },
+  {
+    "name": "invalid/screens/missing_grna_cell_ids.h5mu",
+    "kind": "screen",
+    "path": "conformance/invalid/screens/missing_grna_cell_ids.h5mu",
+    "expect": [
+      "D2.3"
+    ],
+    "conforms": false,
+    "what": "The gRNA obs index points to a missing dataset",
+    "expect_where": "mod/grna/obs"
+  },
+  {
     "name": "invalid/screens/cells_in_another_order.h5mu",
     "kind": "screen",
     "path": "conformance/invalid/screens/cells_in_another_order.h5mu",
@@ -145,6 +227,17 @@
     ],
     "conforms": false,
     "what": "The gRNA modality lists two cells in the other order"
+  },
+  {
+    "name": "invalid/screens/shared_cells_in_another_order.h5mu",
+    "kind": "screen",
+    "path": "conformance/invalid/screens/shared_cells_in_another_order.h5mu",
+    "expect": [
+      "D2.3"
+    ],
+    "conforms": false,
+    "what": "Shared obs lists two cells in the other order",
+    "expect_where": "obs"
   },
   {
     "name": "invalid/screens/compressed_by_cell.h5mu",
@@ -503,7 +596,8 @@
       "D10.1"
     ],
     "conforms": false,
-    "what": "The file has neither `perturb_seq_format` nor `dataset_id`"
+    "what": "The file has neither `data_format` nor `dataset_id`",
+    "reader_refuses": true
   },
   {
     "name": "invalid/screens/title_as_a_number.h5mu",
@@ -533,7 +627,8 @@
       "D10.3"
     ],
     "conforms": false,
-    "what": "The data file's format version is 9.0"
+    "what": "The data file's format version is 9.0",
+    "reader_refuses": true
   },
   {
     "name": "invalid/screens/format_as_a_number.h5mu",
@@ -543,6 +638,7 @@
       "D10.1"
     ],
     "conforms": false,
-    "what": "The data file's format is the integer 0, not a version"
+    "what": "The data file's format is the integer 0, not a version",
+    "reader_refuses": true
   }
 ]

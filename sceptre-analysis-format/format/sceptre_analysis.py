@@ -3,7 +3,7 @@ temporary writers and readers.
 
 SPEC.md states the rules and RATIONALE.md the reasons. Section numbers below
 (A1, A10, ...) refer to both. The tables of an analysis, the stages and the shape
-of the JSON records are read from spec/ (tables.json and three JSON Schemas),
+of the JSON records are read from spec/ (tables.json and two JSON Schemas),
 which the R code reads too.
 
 This builds on the Perturb-seq data file format, whose code it imports: an
@@ -23,7 +23,6 @@ import os
 import re
 import shutil
 import uuid
-from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -62,7 +61,7 @@ DEFAULT_RESPONSE_MODALITY = "rna"
 
 
 def sha256_ids(ids) -> str:
-    """The fit-cache hash of an ordered list of in-use cell IDs (A13.1)."""
+    """Digest ordered cell IDs for the derived-value checks."""
     return hashlib.sha256("\n".join(map(str, ids)).encode()).hexdigest()
 
 
@@ -181,8 +180,15 @@ def _atomically(path, write) -> None:
     os.replace(temporary, path)
 
 
-def _write_json(value, path) -> None:
-    _atomically(path, lambda t: Path(t).write_text(json.dumps(value, indent=2) + "\n"))
+def _record_text(value, path) -> str:
+    text = json.dumps(value, indent=2) + "\n"
+    _check_record(path, text)
+    return text
+
+
+def _write_record(value, path) -> None:
+    text = _record_text(value, path)
+    _atomically(path, lambda t: t.write_text(text))
 
 
 def _read_json(path):
@@ -308,38 +314,19 @@ def _table_key(name, table):
     return [k for k in TABLES[name][1] if k in table.columns]
 
 
-def screen_link(mdata, file=None, directory=None) -> dict:
-    """What an analysis records about its data file (A1)."""
-    link = {"id": str(mdata.uns[ID_ENTRY])}
-    # for people: which dataset this is; not part of the identity a reader checks
-    if mdata.uns.get("title"):
-        link["title"] = str(mdata.uns["title"])
-    # a hint only, and only when the data file is near the analysis (A1.4)
-    if file is not None and nearby_path(file, directory) is not None:
-        link["path"] = nearby_path(file, directory)
-    return link
-
-
-def nearby_path(file, directory):
-    """The data file's path relative to an analysis folder, if the file is in the
-    folder's parent or grandparent (the `analyses/<name>/` convention) or below one
-    of them; otherwise None. A far-away file would give a long chain of `..` that
-    names directories and helps nobody."""
-    path = Path(os.path.relpath(Path(file).resolve(), Path(directory).resolve())).as_posix()
-    return None if path.split("/").count("..") > 2 else path
-
-
 # ---------------------------------------------------------------- the analysis folder
 
 
-def init_analysis(directory, link: dict, response_modality: str) -> Path:
-    """Start an analysis folder: which data file it analyses and which of its
-    modalities is the response (A1)."""
+def init_analysis(directory, dataset_id: str, response_modality: str, *,
+                  software="sceptre_analysis.py", software_version="prototype") -> Path:
+    """Create analysis.json once (A1). Packages supply their own name and version."""
     directory = Path(directory)
     if directory.exists() and any(directory.iterdir()):
         raise ValueError(f"{directory} is not empty.")
-    _write_json(
-        {"format": FORMAT_VERSION, "response_modality": response_modality, "screen": link},
+    _write_record(
+        {"analysis_format": FORMAT_VERSION, "software": software,
+         "software_version": software_version,
+         "response_modality": response_modality, "dataset_id": dataset_id},
         directory / "analysis.json",
     )
     return directory
@@ -354,8 +341,6 @@ def analysis_response_modality(directory) -> str:
 
 
 def _stage_file(directory, stage) -> Path:
-    """An analysis folder has one folder per stage: the stage's record and its
-    tables (A2). A table's name is its path without `.parquet`: "run_qc/cells"."""
     return Path(directory) / stage / "record.json"
 
 
@@ -364,21 +349,43 @@ def table_path(directory, name) -> Path:
 
 
 def stages_run(directory) -> list[str]:
-    return [s for s in STAGES if _stage_file(directory, s).exists()]
+    """List saved stage directories. Their contents are checked separately."""
+    return [s for s in STAGES if (Path(directory) / s).is_dir()]
 
 
-def write_stage(directory, stage, record: dict, tables=None, provenance=None) -> None:
-    """Write one stage into its folder: its outputs first, then its completion record (A2, A5)."""
+def _missing_stages(stage, present):
+    return [s for s in STAGES if STAGE_RANK[s] < STAGE_RANK[stage] and s not in present]
+
+
+def _stage_record_problems(directory, stage):
+    path = _stage_file(directory, stage)
+    if stage == "run_power_check":
+        return ["Power has no record."] if path.exists() else []
+    if not path.is_file():
+        return ["Required record is missing."]
+    return _record_problems(path, path.read_text())
+
+
+def write_stage(directory, stage, record: dict | None = None, tables=None) -> None:
+    """Save one stage. Supply only tables for power and a record for every other stage."""
     directory = Path(directory)
     if not (directory / "analysis.json").exists():
         raise ValueError(f"{directory} is not an analysis folder.")
-    missing = [s for s in STAGES if STAGE_RANK[s] < STAGE_RANK[stage] and s not in stages_run(directory)]
+    missing = _missing_stages(stage, stages_run(directory))
     if missing:
         raise ValueError(f"Stage '{stage}' needs the stage(s) {', '.join(missing)} first.")
-    if _stage_file(directory, stage).exists():
-        raise ValueError(f"Stage '{stage}' is already written; clear it first.")
-    # a folder without a record is a stage that did not finish: nothing of it is kept (A4.1)
-    shutil.rmtree(directory / stage, ignore_errors=True)
+    if (directory / stage).exists():
+        raise ValueError(f"Stage '{stage}' already exists; clear it first.")
+    if stage == "run_power_check" and record is not None:
+        raise ValueError("Power has no record.")
+    if stage != "run_power_check" and record is None:
+        raise ValueError(f"Stage '{stage}' requires a record.")
+    # Validate before touching an existing cache or creating the stage folder.
+    if record is not None:
+        path = _stage_file(directory, stage)
+        text = _record_text(record, path)
+    if STAGE_RANK[stage] <= STAGE_RANK["run_qc"]:
+        _remove_output(table_path(directory, FITS))
     tables = dict(tables or {})
     if stage == "assign_grnas":
         calls = tables.pop("assign_grnas/assignments")
@@ -390,150 +397,117 @@ def write_stage(directory, stage, record: dict, tables=None, provenance=None) ->
         if name not in TABLES or TABLES[name][0] != stage:
             raise ValueError(f"Stage '{stage}' does not write the table {name}.")
         write_table(table, table_path(directory, name), _table_key(name, table), table_name=name)
-    provenance = dict(provenance or {"package": "sceptre_analysis.py", "version": "prototype", "language": "Python"})
-    provenance.setdefault("written_at", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
-    _write_json({"stage": stage, **record, "provenance": provenance}, _stage_file(directory, stage))
+    if record is not None:
+        _atomically(path, lambda t: t.write_text(text))
+
+
+def _remove_output(path):
+    """Stop before changing inputs if an old output cannot be removed."""
+    if path.is_symlink():
+        raise ValueError(f"Refusing to clear a linked output: {path}")
+    if path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+    if path.exists():
+        raise OSError(f"Could not clear {path}.")
 
 
 def clear_stage(directory, stage) -> None:
-    """Remove a stage and every later stage: their folders, records first (A4).
-    The fit cache goes too when the QC stage or an earlier one is cleared, and
-    stays when only a testing stage is (A13)."""
-    directory = Path(directory)
-    cleared = [s for s in STAGES if s == stage or STAGE_RANK[s] > STAGE_RANK[stage]]
-    for later in cleared:
-        # the record goes first: a stage without a record has not run
-        _stage_file(directory, later).unlink(missing_ok=True)
-        shutil.rmtree(directory / later, ignore_errors=True)
-    if TABLE_SPEC["fits"]["cleared_with"] in cleared:
-        shutil.rmtree(directory / FITS, ignore_errors=True)
+    """Discard dependent outputs first. Testing reruns keep the response fits."""
+    rank = STAGE_RANK[stage]
+    if rank <= STAGE_RANK["run_qc"]:
+        _remove_output(table_path(directory, FITS))
+    for later in reversed(STAGES):
+        if later == stage or STAGE_RANK[later] > rank:
+            _remove_output(Path(directory) / later)
 
 
-# The fit cache (A13): fits/response/, a folder of part files and nothing else,
-# outside the stages. It is no stage's output and is listed in no record. Each
-# writer adds a part of its own, and each part says how its fits were made, in the
-# Parquet file's own key-value metadata. No file is shared between writers, so
-# there is nothing to keep in step: a part made for other cells, another formula
-# or another method is simply not used.
-FITS = TABLE_SPEC["fits"]["folder"]
+# A13. One optional response table for the current analysis.
+FITS = TABLE_SPEC["fits"]["table"]
 
 
-FIT_KEY = TABLE_SPEC["fits"]["identity_key"]
-
-
-def formula_key(text) -> str:
-    """A formula is the same formula however it is spaced (A13.5)."""
-    return re.sub(r"\s", "", str(text))
-
-
-def _identity_value(identity: dict, name):
-    value = identity.get(name)
-    return formula_key(value) if name == "formula" and value is not None else value
-
-
-def same_identity(a: dict, b: dict) -> bool:
-    """Identities are compared as parsed values, never as text."""
-    return all(_identity_value(a, name) == _identity_value(b, name) for name in set(a) | set(b))
-
-
-def _fit_identity_text(file):
-    """The identity a part carries, as the text stored, or None."""
-    import pyarrow.parquet as pq
-
-    value = (pq.ParquetFile(file).metadata.metadata or {}).get(FIT_KEY.encode())
-    return None if value is None else value.decode()
-
-
-def fit_parts(directory) -> list:
-    """Every part of the cache with the identity it carries: (file, identity). The
-    identity is None where a part has none or it is not a JSON object; a reader
-    ignores such a part (A13.5)."""
-    out = []
-    folder = Path(directory) / FITS
-    for file in _table_files(folder) if folder.is_dir() else []:
-        text = _fit_identity_text(file)
-        try:
-            identity = None if text is None else json.loads(text)
-        except ValueError:
-            identity = None
-        out.append((file, identity if isinstance(identity, dict) else None))
-    return out
-
-
-def _qc_cell_hash(screen_cells, qc):
-    in_use = set(qc.loc[qc["in_use"], "cell_id"])
-    return sha256_ids(cell for cell in screen_cells if cell in in_use)
-
-
-def _analysis_fit_fields(directory):
-    """What the folder alone says of the identity its fits must have: everything
-    but the cells in use, whose hash needs the data file's order of cells."""
-    directory = Path(directory)
-    if not {"set_analysis_parameters", "run_qc"} <= set(stages_run(directory)):
-        return None
+def _can_use_fits(directory, stage):
+    """With NT controls only calibration uses a response-only model."""
+    if not set(STAGES[:3]) <= set(stages_run(directory)):
+        raise ValueError("Response fits require the parameters, assignment and QC stages.")
+    if stage is None:
+        return True  # inspecting or copying the cache
+    if stage not in STAGES[3:]:
+        raise ValueError(f"Not a testing stage: {stage}")
     settings = _read_json(_stage_file(directory, "set_analysis_parameters"))["settings"]
-    return {
-        "screen_id": _read_json(directory / "analysis.json")["screen"]["id"],
-        "formula": settings["formula"],
-        "control_group": settings["control_group"],
-    }
+    return stage == "run_calibration_check" or settings["control_group"] == "complement"
 
 
-def _matches(identity, fields) -> bool:
-    return identity is not None and all(_identity_value(identity, k) == _identity_value(fields, k) for k in fields)
+def write_fits(directory, table: pd.DataFrame, *, stage=None, partitioned=False) -> Path:
+    """Save current response fits. Parallel workers use partitioned=True from the start.
+    A serial append moves a single existing file into the new directory unchanged.
+    """
+    if not _can_use_fits(directory, stage):
+        raise ValueError("Group-specific fits cannot be saved in the response cache.")
+    path = table_path(directory, FITS)
+    part = f"part-{uuid.uuid4().hex}.parquet"
+    if partitioned:
+        path.mkdir(parents=True, exist_ok=True)
+    if path.is_file():
+        # Only a serial writer can change the layout. Preserve the original on failure.
+        staging = path.with_name(f".fits-{uuid.uuid4().hex}")
+        staging.mkdir()
+        try:
+            write_table(table, staging / part, _table_key(FITS, table))
+            path.rename(staging / "original.parquet")
+            try:
+                staging.rename(path)
+            except OSError:
+                (staging / "original.parquet").rename(path)
+                raise
+        finally:
+            if staging.exists() and not (staging / "original.parquet").exists():
+                shutil.rmtree(staging)
+        return path / part
+    target = path / part if path.is_dir() else path
+    write_table(table, target, _table_key(FITS, table))
+    return target
 
 
-def write_fits(directory, table: pd.DataFrame, identity: dict) -> Path:
-    """Add a part holding `table`, with the identity of its fits inside it."""
-    directory = Path(directory)
-    if not {"set_analysis_parameters", "run_qc"} <= set(stages_run(directory)):
-        raise ValueError("Fits can be saved once the parameters and qc stages are written.")
-    part = directory / FITS / f"part-{uuid.uuid4().hex[:12]}.parquet"
-    write_table(table, part, _table_key(FITS, table), {FIT_KEY: json.dumps(identity, sort_keys=True)})
-    return part
+def _conflicting_fits(table):
+    """Equivalent results from different workers may differ by rounding."""
+    repeated = table[table.duplicated("response_id", keep=False)]
+    for _, group in repeated.groupby("response_id"):
+        first = group.iloc[0]
+        for row in group.iloc[1:].itertuples():
+            if (len(first.coefficients) != len(row.coefficients)
+                    or not np.allclose(first.coefficients, row.coefficients, equal_nan=True, rtol=1e-8)
+                    or not np.isclose(first.theta, row.theta, equal_nan=True, rtol=1e-8)):
+                return True
+    return False
+
+
+def read_fits(directory, stage=None):
+    """Read the cache, or return None if absent or inapplicable to the requested test."""
+    path = table_path(directory, FITS)
+    if not path.exists() or not _can_use_fits(directory, stage):
+        return None
+    if not _table_files(path):
+        raise ValueError(f"{path} contains no Parquet files.")
+    table = read_table(path, TABLES[FITS][2])
+    if _conflicting_fits(table):
+        raise ValueError("Conflicting fits for the same response.")
+    return table.drop_duplicates(subset="response_id").reset_index(drop=True)
 
 
 def merge_fits(directory) -> list:
-    """Replace the parts that carry one identity by a single part holding their
-    fits (A13.4). For a writer that knows no job is still adding to the cache.
-    Returns the parts written."""
-    by_identity = {}
-    for file, identity in fit_parts(directory):
-        if identity is not None:
-            by_identity.setdefault(json.dumps(identity, sort_keys=True), []).append(file)
-    written = []
-    for text, files in by_identity.items():
-        if len(files) > 1:
-            table = read_table(files, TABLES[FITS][2]).drop_duplicates(subset="response_id").reset_index(drop=True)
-            written.append(write_fits(directory, table, json.loads(text)))
-            for file in files:
-                file.unlink()
-    return written
-
-
-def read_fits(directory, identity=None):
-    """The cached fits made as `identity` says, and that identity, or None if no
-    part has it. Parts with another identity, or with none, are ignored. Two parts
-    may hold the same response; a reader takes either.
-
-    Without `identity`, the parts made for this analysis's own parameters are
-    returned. If those were made for more than one set of cells (parts left by an
-    earlier QC), the folder alone cannot say which set is current, and None is
-    returned: give the identity."""
-    parts = fit_parts(directory)
-    if identity is None:
-        fields = _analysis_fit_fields(directory)
-        if fields is None:
-            return None
-        found = [i for _, i in parts if _matches(i, fields)]
-        if not found or not all(same_identity(i, found[0]) for i in found):
-            return None
-        identity = found[0]
-    files = [file for file, i in parts if i is not None and same_identity(i, identity)]
-    if not files:
-        return None
-    table = read_table(files, TABLES[FITS][2]).drop_duplicates(subset="response_id").reset_index(drop=True)
-    return {"identity": identity, "table": table}
+    """Compact a partitioned cache while no workers are writing."""
+    path = table_path(directory, FITS)
+    if not path.is_dir():
+        return []
+    files = _table_files(path)
+    if len(files) < 2:
+        return []
+    written = write_fits(directory, read_fits(directory), partitioned=True)
+    for file in files:
+        file.unlink()
+    return [written]
 
 
 def incomplete_pair_tables(contents, screen, strategy):
@@ -566,19 +540,22 @@ def incomplete_pair_tables(contents, screen, strategy):
 
 
 def read_analysis(directory, screen_file=None) -> dict:
-    """An analysis folder: its link, the record of each stage that ran, their
-    tables (named as in TABLES), and the fit cache if there is one."""
+    """Return analysis metadata, stages, tables and cached fits.
+    The keys of stages are the saved stages. Values are their records, or None for power.
+    """
     directory = Path(directory)
-    analysis = _read_json(directory / "analysis.json")
-    check_format(analysis.get("format"), directory)
-    if not isinstance(analysis.get("screen"), dict) or not isinstance(analysis["screen"].get("id"), str) or not analysis["screen"]["id"]:
-        raise ValueError("The analysis requires a nonempty screen.id.")
-    stages = {s: _read_json(_stage_file(directory, s)) for s in stages_run(directory)}
-    tables = {}
-    for stage, record in stages.items():
-        # The record must belong to this stage (A2.1).
-        if record.get("stage") != stage:
-            raise ValueError(f"{stage}/record.json says it is the record of the stage '{record.get('stage')}'.")
+    analysis = _read_record(directory / "analysis.json")
+    check_format(analysis["analysis_format"], directory)
+    present = stages_run(directory)
+    stages, tables = {}, {}
+    for stage in present:
+        missing = _missing_stages(stage, present)
+        if missing:
+            raise ValueError(f"Stage '{stage}' needs the stage(s) {', '.join(missing)} first.")
+        faults = _stage_record_problems(directory, stage)
+        if faults:
+            raise ValueError(f"{stage}/record.json: {faults[0]}")
+        stages[stage] = None if stage == "run_power_check" else _read_json(_stage_file(directory, stage))
         if stage == "assign_grnas":
             tables["assign_grnas/assignments"] = read_calls(directory / stage / "assignments.h5ad")
         for name, definition in TABLE_DEFINITIONS.items():
@@ -589,10 +566,10 @@ def read_analysis(directory, screen_file=None) -> dict:
                 tables[name] = read_table(path, TABLES[name][2])
             elif definition["required"] or path.exists():
                 raise ValueError(f"Missing required table {name}.parquet.")
-    fit_identity = None
     if screen_file is not None:
         screen = _screen_identity(screen_file, analysis["response_modality"])
-        if "responses" not in screen or screen["id"] != analysis["screen"]["id"]:
+        perturb_seq_data.check_format(screen["data_format"], "The data file")
+        if "responses" not in screen or screen["id"] != analysis["dataset_id"]:
             raise ValueError("The selected screen does not match the analysis.")
         strategy = stages.get("set_analysis_parameters", {}).get("settings", {}).get("grna_integration_strategy")
         for name in incomplete_pair_tables(tables, screen, strategy):
@@ -603,28 +580,18 @@ def read_analysis(directory, screen_file=None) -> dict:
         calls = tables.get("assign_grnas/assignments")
         if calls is not None and (list(calls.obs_names) != screen["cells"] or list(calls.var_names) != screen["grnas"]):
             raise ValueError("Assignment axes differ from the selected screen.")
-        if "run_qc/cells" in tables and (directory / FITS).is_dir():
-            fit_identity = _analysis_fit_fields(directory)
-            if fit_identity is not None:
-                fit_identity["cells_in_use_sha256"] = _qc_cell_hash(screen["cells"], tables["run_qc/cells"])
-    fits = read_fits(directory, fit_identity)
+    fits = read_fits(directory)
     if fits is not None:
-        tables[FITS] = fits["table"]
+        tables[FITS] = fits
     return {
-        "format": analysis["format"],
+        "analysis_format": analysis["analysis_format"],
+        "software": analysis["software"],
+        "software_version": analysis["software_version"],
         "response_modality": analysis.get("response_modality"),
-        "screen": analysis["screen"],
+        "dataset_id": analysis["dataset_id"],
         "stages": stages,
         "tables": tables,
-        "fits_identity": None if fits is None else fits["identity"],
     }
-
-
-def check_link(recorded: dict, mdata, what) -> None:
-    """Refuse a data file other than the one the analysis was run on (A1)."""
-    if recorded.get("id") != str(mdata.uns[ID_ENTRY]):
-        named = f", the dataset '{recorded['title']}'" if recorded.get("title") else ""
-        raise ValueError(f"The analysis {what} was run on another data file{named} (its dataset ID differs).")
 
 
 # ---------------------------------------------------------------- derivations
@@ -896,7 +863,8 @@ def _screen_identity(file, response_modality) -> dict:
     with h5py.File(file, "r") as f:
         out = {
             "modalities": list(f["mod"]),
-            "id": _text(f[f"uns/{ID_ENTRY}"][()])[0],
+            "data_format": _text(f[f"uns/{VERSION_ENTRY}"][()])[0] if f"uns/{VERSION_ENTRY}" in f else None,
+            "id": _text(f[f"uns/{ID_ENTRY}"][()])[0] if f"uns/{ID_ENTRY}" in f else None,
             "cells": _index_of(f["mod/grna/obs"]),
             "grnas": _index_of(f["mod/grna/var"]),
         }
@@ -916,19 +884,36 @@ def _screen_identity(file, response_modality) -> dict:
     return out
 
 
-def _schema_problems(path, schema) -> list[str]:
-    """Problems a JSON file has against a schema, as text; empty when it conforms."""
-    return _schema_problems_text(Path(path).read_text(), schema)
+def _record_problems(path, text) -> list[str]:
+    """Select the stage schema by folder, independently of the record contents."""
+    if path.name == "analysis.json":
+        return _schema_problems_text(text, "analysis.schema.json")
+    return _schema_problems_text(text, "stage.schema.json", path.parent.name)
 
 
-def _schema_problems_text(text, schema) -> list[str]:
+def _check_record(path, text):
+    faults = _record_problems(path, text)
+    if faults:
+        raise ValueError(f"{path}: {faults[0]}")
+
+
+def _read_record(path):
+    text = path.read_text()
+    _check_record(path, text)
+    return json.loads(text)
+
+
+def _schema_problems_text(text, schema, stage=None) -> list[str]:
     import jsonschema
 
     try:
         value = json.loads(text)
     except ValueError:
         return ["is not valid JSON."]
-    validator = jsonschema.Draft7Validator(json.loads((SPEC_DIR / schema).read_text()))
+    definition = _read_json(SPEC_DIR / schema)
+    if stage is not None:
+        definition["$ref"] = f"#/definitions/{stage}"
+    validator = jsonschema.Draft7Validator(definition)
     return sorted({("/" + "/".join(map(str, e.absolute_path))) + " " + e.message for e in validator.iter_errors(value)})
 
 
@@ -959,57 +944,42 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
     if not path.exists():
         log.add("A1.1", "analysis.json", "is missing.")
         return log.all()
-    faults = _schema_problems(path, "analysis.schema.json")
+    faults = _record_problems(path, path.read_text())
     for fault in faults:
-        # the form of the hint has a rule of its own
-        log.add("A1.4" if fault.startswith("/screen/path ") else "A1.1", "analysis.json", fault)
+        log.add("A1.1", "analysis.json", fault)
     analysis = None if faults else _read_json(path)
-    if analysis is not None and not known_major(analysis["format"]):
+    if analysis is not None and not known_major(analysis["analysis_format"]):
         log.add("A1.1", "analysis.json", "is in a format this validator does not know.")
 
-    # stage records: <stage>/record.json
+    # Check prerequisites and records independently of the required stage outputs.
     present = stages_run(directory)
-    records, unchecked = {}, []   # unchecked: stages whose record cannot be trusted
+    records = {}
     for stage in present:
-        where = f"{stage}/record.json"
-        faults = _schema_problems(_stage_file(directory, stage), "stage.schema.json")
-        for fault in faults:
-            log.add("A2.1", where, fault)
-        if faults:
-            unchecked.append(stage)
-            continue
-        record = _read_json(_stage_file(directory, stage))
-        if record["stage"] != stage:
-            log.add("A2.1", where, f"says it is the record of the stage '{record['stage']}'.")
-            unchecked.append(stage)
-            continue
-        records[stage] = record
-    for stage in present:
-        missing = [s for s in STAGES if STAGE_RANK[s] < STAGE_RANK[stage] and s not in present]
+        missing = _missing_stages(stage, present)
         if missing:
-            log.add("A2.2", f"{stage}/record.json", f"The stage needs the stage(s) {', '.join(missing)} first.")
+            log.add("A2.2", stage, f"The stage needs the stage(s) {', '.join(missing)} first.")
+        faults = _stage_record_problems(directory, stage)
+        for fault in faults:
+            log.add("A2.1", f"{stage}/record.json", fault)
+        if not faults and stage != "run_power_check":
+            records[stage] = _read_json(_stage_file(directory, stage))
 
     tables = {}
     calls = None
     call_path = directory / "assign_grnas/assignments.h5ad"
-    if "assign_grnas" in records:
+    if "assign_grnas" in present:
         try:
             calls = read_calls(call_path)
         except AssignmentFlagError as error:
             log.add("A8.2", str(call_path.name), str(error))
         except Exception as error:
             log.add("A8.1", str(call_path.name), str(error))
-    elif call_path.exists() and "assign_grnas" not in unchecked:
-        log.add("A4.1", str(call_path.name), "has no stage record.")
     for name, definition in TABLE_DEFINITIONS.items():
         stage = definition["stage"]
-        if stage is None or stage in unchecked:
+        if name != FITS and stage not in present:
             continue
         path = table_path(directory, name)
-        if stage not in records:
-            if path.exists():
-                log.add("A4.1", name, "has no stage record.")
-        elif path.exists() and _table_files(path):
+        if path.exists() and _table_files(path):
             try:
                 table_rows(path)
                 tables[name] = path
@@ -1018,35 +988,18 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
         elif definition["required"] or path.exists():
             log.add("A5.1", name, "required table is missing or has no parts.")
 
-    # the fit cache: part files only, each saying how its fits were made (A13)
-    fit_identities = {}
-    if (directory / FITS).is_dir():
-        for entry in sorted((directory / FITS).iterdir()):
-            if entry.is_dir() or entry.suffix != ".parquet":
-                log.add("A13.1", f"{FITS}/{entry.name}", "is not a part file; the fit cache holds part files only.")
-        for file in _table_files(directory / FITS):
-            try:
-                text = _fit_identity_text(file)
-            except Exception:
-                continue   # not a Parquet file: reported with the table below
-            if text is None:
-                log.add("A13.1", f"{FITS}/{file.name}", f"does not say how its fits were made: its metadata has no `{FIT_KEY}`.")
-                continue
-            faults = _schema_problems_text(text, TABLE_SPEC["fits"]["identity_schema"])
-            for fault in faults:
-                log.add("A13.1", f"{FITS}/{file.name}", f"`{FIT_KEY}` {fault}")
-            if not faults:
-                fit_identities[file] = json.loads(text)
-        if _table_files(directory / FITS):
-            tables[FITS] = directory / FITS
-        if not {"set_analysis_parameters", "run_qc"} <= set(present):
-            log.add("A13.3", FITS, "The fit cache needs the parameters and qc stages.")
+    cache = table_path(directory, FITS)
+    if cache.exists():
+        if not set(STAGES[:3]) <= set(present):
+            log.add("A13.3", str(cache), "Response fits require the parameters, assignment and QC stages.")
+        if cache.is_dir() and any(not f.is_file() or f.suffix != ".parquet" for f in cache.iterdir()):
+            log.add("A13.1", str(cache), "The cache directory must contain only Parquet parts.")
 
     # each table against its definition
     strategy = records.get("set_analysis_parameters", {}).get("settings", {}).get("grna_integration_strategy")
     contents = {}
     for name, full in tables.items():
-        definition, where = TABLE_DEFINITIONS[name], (name if name == FITS else f"{name}.parquet")
+        definition, where = TABLE_DEFINITIONS[name], f"{name}.parquet"
         parts = []
         for file in _table_files(full):
             parquet = pq.ParquetFile(file)
@@ -1112,6 +1065,8 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
         key = _table_key(name, whole)
         if across_parts and whole.duplicated(subset=key).any():
             log.add("A7.4", where, f"Two rows have the same {', '.join(key)}.")
+        if name == FITS and _conflicting_fits(whole):
+            log.add("A13.4", where, "Conflicting fits for the same response.")
         contents[name] = whole
 
     # covariates the analysis brings (A14.6): numbers or text, named like a data file's columns
@@ -1129,37 +1084,25 @@ def validate_analysis(directory, screen_file=None) -> pd.DataFrame:
     if parameters is not None:
         if not formula_in_subset(parameters["settings"]["formula"]):
             log.add("A14.1", "set_analysis_parameters/record.json", "The formula is outside the additive subset.")
-        # A part made for this analysis's parameters has one coefficient per term of its
-        # design (A13.2). A part made otherwise is allowed and unused, and is not
-        # reported: nothing depends on it, and clearing it is housekeeping (A13.3, A13.6).
-        expected = {
-            "formula": parameters["settings"]["formula"],
-            "control_group": parameters["settings"]["control_group"],
-        }
-        if analysis is not None:
-            expected["screen_id"] = analysis["screen"]["id"]
-        width = None
-        if screen_file and analysis and fit_identities and formula_in_subset(expected["formula"]):
-            frame = model_columns(screen_file, analysis["response_modality"], expected["formula"], brought)
-            qc = contents.get("run_qc/cells")
-            if qc is not None and {"cell_id", "in_use"} <= set(qc) and pd.api.types.is_bool_dtype(qc["in_use"]):
-                expected["cells_in_use_sha256"] = _qc_cell_hash(frame.index, qc)
-            if set(formula_covariates(expected["formula"])) <= set(frame):
-                width = design_matrix(expected["formula"], frame).shape[1]
-        for file, identity in fit_identities.items():
-            if width is not None and _matches(identity, expected) and "coefficients" in pq.ParquetFile(file).schema_arrow.names:
-                if any(len(c) != width for c in pq.read_table(file, columns=["coefficients"])["coefficients"].to_pylist() if c is not None):
+        # A13.2. Check every fit against the current design.
+        formula = parameters["settings"]["formula"]
+        if screen_file and analysis and FITS in contents and formula_in_subset(formula):
+            frame = model_columns(screen_file, analysis["response_modality"], formula, brought)
+            if set(formula_covariates(formula)) <= set(frame):
+                width = design_matrix(formula, frame).shape[1]
+                if any(len(c) != width for c in contents[FITS]["coefficients"] if c is not None):
                     log.add("A13.2", FITS, "A fit does not have one coefficient per term of the design.")
-                    break
 
     # against the data file
     if screen_file is not None and analysis is not None:
         screen = _screen_identity(screen_file, analysis["response_modality"])
+        if not perturb_seq_data.known_major(screen["data_format"]):
+            log.add("A1.2", "uns/data_format", "The data file has a missing or unsupported format version.")
         if "responses" not in screen:
             log.add("A1.2", "analysis.json", f"The data file has no modality named '{analysis['response_modality']}'.")
         else:
-            if analysis["screen"].get("id") != screen["id"]:
-                log.add("A1.2", "analysis.json", "`screen.id` is not that of the data file.")
+            if analysis["dataset_id"] != screen["id"]:
+                log.add("A1.2", "analysis.json", "`dataset_id` is not that of the data file.")
             known = {"cell_id": set(screen["cells"]), "response_id": set(screen["responses"])}
             for name, table in contents.items():
                 for column, values in known.items():

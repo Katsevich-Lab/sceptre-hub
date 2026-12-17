@@ -23,10 +23,6 @@ HERE = Path(__file__).resolve()
 N_RESAMPLES = 499
 N_COEFFICIENTS = 20
 N_FIT_RESPONSES = 20_000
-IDENTITY = {
-    "screen_id": "made-up", "formula": "~ log(response_n_umis) + batch",
-    "cells_in_use_sha256": "0" * 64, "response_fit_method": "glm_nb", "control_group": "complement",
-}
 
 
 def names(prefix, width, index, n_levels):
@@ -88,8 +84,7 @@ def write_fits(folder, n_parts):
     rng = np.random.default_rng(3)
     folder = Path(folder)
     folder.mkdir(parents=True)
-    schema = pa.schema([("response_id", pa.string()), ("coefficients", pa.list_(pa.float64())), ("theta", pa.float64())],
-                       metadata={"sceptre_fit_identity": json.dumps(IDENTITY, sort_keys=True)})
+    schema = pa.schema([("response_id", pa.string()), ("coefficients", pa.list_(pa.float64())), ("theta", pa.float64())])
     per_part = N_FIT_RESPONSES // n_parts
     for p in range(n_parts):
         index = np.arange(p * per_part, (p + 1) * per_part)
@@ -119,17 +114,8 @@ def read_where(path, column, value, value_2=None):
     return {"rows": pq.read_table(path, filters=filters).num_rows}
 
 
-def fits_identities(folder):
-    files = sorted(Path(folder).glob("*.parquet"))
-    found = {pq.ParquetFile(f).metadata.metadata[b"sceptre_fit_identity"] for f in files}
-    return {"parts": len(files), "identities": len(found)}
-
-
 def fits_read_each(folder):
-    """As the prototype reads: the identity of each part, then each part."""
     files = sorted(Path(folder).glob("*.parquet"))
-    for f in files:
-        pq.ParquetFile(f).metadata.metadata[b"sceptre_fit_identity"]
     return {"rows": pa.concat_tables([pq.read_table(f) for f in files]).num_rows}
 
 
@@ -138,7 +124,7 @@ def fits_read_dataset(folder):
 
 
 OPERATIONS = {f.__name__: f for f in (write_results, write_resamples, write_fits, read_all, read_keys, read_where,
-                                      fits_identities, fits_read_each, fits_read_dataset)}
+                                      fits_read_each, fits_read_dataset)}
 
 
 # ------------------------------------------------------------------ driver
@@ -228,7 +214,7 @@ def run(work, out_file):
         folder = work / f"fits-{n_parts}"
         entry = {"parts": n_parts, "rows_per_part": N_FIT_RESPONSES // n_parts, "write": python("write_fits", folder, n_parts)}
         entry["mb_on_disk"] = round(size_of(folder) / 1e6, 2)
-        for name in ("fits_identities", "fits_read_each", "fits_read_dataset"):
+        for name in ("fits_read_each", "fits_read_dataset"):
             drop_from_cache(folder)
             entry[name] = python(name, folder)
         drop_from_cache(folder)
