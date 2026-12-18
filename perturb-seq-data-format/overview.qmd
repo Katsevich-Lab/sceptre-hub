@@ -95,6 +95,12 @@ counts as integers, feature by feature, and keeps to the allowed kinds of
 column. `format/` has one for each language. In R, `fmt_write_screen()` takes a `SingleCellExperiment`. In Python, `write_screen()` takes a `MuData` object. They are temporary: they exist to test the format,
 and the packages will write the files themselves.
 
+When no input supplies cell IDs, use `"cell_1"`, `"cell_2"`, ... in input order
+(D9.3). The R writer generates these IDs when the experiment
+has no column names. In Python, set the same IDs on each modality before
+constructing the `MuData` object. The writer preserves the names it receives.
+Keep each ID when filtering or reordering cells.
+
 ## Validation
 
 Four things check the format: a validator, a set of test files, a suite of
@@ -162,7 +168,7 @@ print(nt.status({
     "encodings": "Supported column encodings retain their values and types when written in one language and read in the other",
     "independent-readers": "Tools that know nothing of this format read the example files: anndata and scanpy in Python, HDF5Array in R",
     "wide-index": "Files whose count matrices need 64-bit positions, which very large screens do. No test file is that large, so the limit is lowered for the test",
-    "writers": "What a writer must do beyond producing a conforming file: a copy of a data file keeps the dataset's identifier and every modality",
+    "writers": "Writers keep the dataset ID and every modality when copying a file. The R checks also verify how the writer assigns and preserves cell IDs",
 }))
 ```
 

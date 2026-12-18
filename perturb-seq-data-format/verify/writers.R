@@ -22,6 +22,24 @@ for (case in jsonlite::fromJSON("conformance/cases.json", simplifyVector = FALSE
     rhdf5::h5closeAll()
     unlink(copy)
 }
+# Assign IDs in input order only when none were supplied (D9.3).
+round_trip_ids <- function(screen) {
+    file <- tempfile(fileext = ".h5mu")
+    on.exit(unlink(file))
+    fmt_write_screen(screen, file)
+    result <- read_as_sce(file)
+    rhdf5::h5closeAll()
+    result
+}
+unnamed <- read_as_sce("conformance/valid/types_written_by_r.h5mu")[, 1:3]
+colnames(unnamed) <- NULL
+labelled <- round_trip_ids(unnamed)
+check("unnamed cells receive IDs in input order", identical(colnames(labelled), c("cell_1", "cell_2", "cell_3")))
+subset_copy <- round_trip_ids(labelled[, c(3, 1)])
+check("a reordered subset keeps its IDs", identical(colnames(subset_copy), c("cell_3", "cell_1")))
+colnames(unnamed) <- c("1", "2", "3")
+check("supplied numeric IDs stay unchanged", identical(colnames(round_trip_ids(unnamed)), c("1", "2", "3")))
+
 # Past the index limit (lowered here) both index arrays of every modality are
 # 64-bit, the file conforms under that limit, and it reads back equal (D4).
 wide <- tempfile(fileext = ".h5mu")

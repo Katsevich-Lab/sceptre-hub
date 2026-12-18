@@ -181,8 +181,9 @@ fmt_write_screen <- function(sce, file, index_limit = NULL) {
         fmt_stop("Modality names must be distinct, start with a letter and use letters, digits and underscores; '", GRNA, "' is the gRNA modality.")
     }
     grna <- SingleCellExperiment::altExp(sce, "gRNA")
-    # cells without identifiers get their positions (D9)
-    cells <- if (is.null(colnames(sce))) as.character(seq_len(ncol(sce))) else colnames(sce)
+    # Generate IDs only for unnamed cells. A subset keeps its original IDs (D9.3).
+    cells <- colnames(sce)
+    if (is.null(cells)) cells <- paste0("cell_", seq_len(ncol(sce)), recycle0 = TRUE)
     features <- c(list(rownames(sce), rownames(grna)), lapply(others, function(name) rownames(SingleCellExperiment::altExp(sce, name))))
     if (anyDuplicated(cells) > 0L) fmt_stop("Cell identifiers must be unique.")
     if (any(vapply(features, anyDuplicated, integer(1)) > 0L)) fmt_stop("Feature identifiers must be unique within each modality.")

@@ -89,8 +89,8 @@ final; the sorting into kinds is.
 
 Of the 64 statements, 42 are file rules, 12 behaviour rules and 10
 guidance. The validators check all 42 file rules. Tests or the conformance
-run cover 6 of the behaviour rules; 6 have no test: D6.4, D8.3, D8.4, D9.3,
-D12.1, D12.2.
+run cover 7 of the behaviour rules. The 5 without tests are D6.4, D8.3,
+D8.4, D12.1 and D12.2.
 
 **The machine-readable part** is [`spec/screen.json`](spec/screen.json): the
 structure of a data file as data: required groups, number types, encodings,
@@ -272,7 +272,7 @@ The gRNA table is the feature table of `grna`: one row per gRNA.
 |---|---|---|---|
 | D9.1 | file | Cell identifiers MUST be unique. | V |
 | D9.2 | file | Feature identifiers MUST be unique within each modality. Different modalities MAY use the same identifier. Resolve each feature on its modality’s own index. | V |
-| D9.3 | behaviour | Identifiers are UTF-8 text. For cells without barcodes, a writer assigns `"1"`, `"2"`, ... and stores them. | none |
+| D9.3 | behaviour | Identifiers are UTF-8 text. If no input supplies cell IDs, the writer MUST assign `"cell_1"`, `"cell_2"`, ... in input cell order and store them. The writer MUST keep existing IDs, including numeric text, even after filtering or reordering cells. | tests (`verify/writers.R`) |
 | D9.4 | file | An identifier MUST NOT contain a line feed. | V |
 
 ### D10. File metadata
