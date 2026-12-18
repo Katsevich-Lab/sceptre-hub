@@ -20,6 +20,9 @@ deadline is one we aim for but can miss.
 
 ## Work plan
 
+We plan to finish the work outlined below before releasing the next version
+of sceptre.
+
 [GitHub issues labelled `work plan`](https://github.com/Katsevich-Lab/sceptre-hub/issues?q=label%3A%22work+plan%22)
 hold the steps, their milestones, dependencies and native issue statuses. The
 [work plan Project](https://github.com/orgs/Katsevich-Lab/projects/10) and the
