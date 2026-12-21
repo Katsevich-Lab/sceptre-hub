@@ -78,6 +78,8 @@ write_sceptre_object <- function(object, screen_file, directory, modality = "rna
                 resampling_approximation = slot_of(object, "resampling_approximation"),
                 multiple_testing_method = slot_of(object, "multiple_testing_method"),
                 multiple_testing_alpha = slot_of(object, "multiple_testing_alpha"),
+                # sceptre 0.99.1 used seed 4 without storing it on the object.
+                seed = 4L,
                 B1 = slot_of(object, "B1"), B2 = slot_of(object, "B2"), B3 = slot_of(object, "B3")
             )
         ), list(

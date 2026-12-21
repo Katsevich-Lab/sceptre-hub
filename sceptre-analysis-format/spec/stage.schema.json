@@ -43,6 +43,7 @@
             "resampling_approximation",
             "multiple_testing_method",
             "multiple_testing_alpha",
+            "seed",
             "B1",
             "B2",
             "B3"
@@ -92,6 +93,11 @@
             },
             "multiple_testing_method": {
               "type": "string"
+            },
+            "seed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
             },
             "multiple_testing_alpha": {
               "type": "number",

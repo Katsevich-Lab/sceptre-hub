@@ -31,7 +31,7 @@ FORMULA = "~log(rna_n_umis) + batch"
 QC_COLUMNS = ["grna_target", "response_id", "n_nonzero_trt", "n_nonzero_cntrl", "pass_qc"]
 SETTINGS = {"moi": "high", "formula": FORMULA, "side": "both", "resampling_mechanism": "permutations", "resampling_approximation": "skew_normal",
             "control_group": "complement", "grna_integration_strategy": "union", "B1": 499, "B2": 4999, "B3": 0,
-            "multiple_testing_method": "BH", "multiple_testing_alpha": 0.1}
+            "multiple_testing_method": "BH", "multiple_testing_alpha": 0.1, "seed": 37}
 
 
 def write_all(inputs, folder, language):
