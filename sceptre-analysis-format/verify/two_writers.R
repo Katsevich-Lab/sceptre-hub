@@ -9,7 +9,7 @@ source("../perturb-seq-data-format/verify/common.R")
 formula <- "~log(rna_n_umis) + batch"
 settings <- list(moi = "high", formula = formula, side = "both", resampling_mechanism = "permutations", resampling_approximation = "skew_normal",
     control_group = "complement", grna_integration_strategy = "union", B1 = 499L, B2 = 4999L, B3 = 0L,
-    multiple_testing_method = "BH", multiple_testing_alpha = 0.1)
+    multiple_testing_method = "BH", multiple_testing_alpha = 0.1, seed = 37L)
 qc_columns <- c("grna_target", "response_id", "n_nonzero_trt", "n_nonzero_cntrl", "pass_qc")
 missing_to <- function(x, na) vapply(x, function(v) if (is.null(v)) na else v, na)
 

@@ -93,6 +93,17 @@ rejected <- tryCatch({
     FALSE
 }, error = function(e) grepl("record.json", conditionMessage(e), fixed = TRUE))
 check("a writer rejects settings from another stage", rejected)
+
+# R must be able to restore the seed as a nonnegative integer.
+for (seed in list(NULL, -1, 0.5, 2147483648)) {
+    record <- saved$stages[[stage]]
+    record$settings$seed <- seed
+    rejected <- tryCatch({
+        fmt_write_stage(analysis, stage, record, pairs)
+        FALSE
+    }, error = function(e) grepl("record.json", conditionMessage(e), fixed = TRUE))
+    check(paste("the writer rejects seed", deparse(seed)), rejected)
+}
 fmt_clear_stage(analysis, stage)
 fmt_write_stage(analysis, stage, saved$stages[[stage]], pairs)
 check("the first stage preserves analysis.json", identical(original, readBin(header, "raw", file.size(header))))

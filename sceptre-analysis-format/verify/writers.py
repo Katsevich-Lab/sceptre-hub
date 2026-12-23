@@ -112,6 +112,15 @@ with tempfile.TemporaryDirectory() as folder:
         results.add("a writer rejects settings from another stage", "record.json" in str(error))
     else:
         results.add("a writer rejects settings from another stage", False)
+    # A saved analysis needs the actual seed, even when the user omitted it.
+    settings = saved["stages"][stage]["settings"].copy()
+    del settings["seed"]
+    try:
+        sf.write_stage(analysis, stage, {"settings": settings}, pairs)
+    except ValueError as error:
+        results.add("the parameters record requires a seed", "record.json" in str(error))
+    else:
+        results.add("the parameters record requires a seed", False)
     sf.clear_stage(analysis, stage)
     sf.write_stage(analysis, stage, saved["stages"][stage], pairs)
     results.add("the first stage preserves analysis.json", header.read_bytes() == original)

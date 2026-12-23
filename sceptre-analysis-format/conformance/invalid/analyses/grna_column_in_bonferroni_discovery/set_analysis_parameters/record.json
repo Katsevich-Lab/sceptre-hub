@@ -9,6 +9,7 @@
     "resampling_approximation": "skew_normal",
     "multiple_testing_method": "BH",
     "multiple_testing_alpha": 0.1,
+    "seed": 4,
     "B1": 499,
     "B2": 4999,
     "B3": 0
